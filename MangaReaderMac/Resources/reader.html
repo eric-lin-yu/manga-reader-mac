@@ -1,0 +1,2671 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#121212">
+    <title>漫畫瀏覽器 v1.6.0</title>
+    <!-- 內嵌漂亮的書本漫畫圖示 (Favicon) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%234CAF50%22/><path d=%22M20 30 C30 25, 50 25, 50 35 L50 80 C50 70, 30 70, 20 75 Z M80 30 C70 25, 50 25, 50 35 L50 80 C50 70, 70 70, 80 75 Z%22 fill=%22%23ffffff%22/></svg>">
+    <!-- 引入 JSZip 解壓縮庫 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-bg: #1e1e1e;
+            --card-bg: #282828;
+            --text-color: #e0e0e0;
+            --accent-color: #4CAF50;
+            --max-width: 600px;
+            --img-gap: 0px;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh; overflow-x: hidden;
+            -webkit-user-select: none; user-select: none;
+        }
+
+        .top-bar {
+            position: fixed; top: 0; left: 0; z-index: 1000;
+            width: 100%; background-color: var(--panel-bg);
+            padding: calc(10px + env(safe-area-inset-top)) 15px 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+            display: flex; justify-content: space-between; align-items: center;
+            box-sizing: border-box; transition: transform 0.3s ease-in-out;
+            pointer-events: auto;
+        }
+        .top-bar.hidden { transform: translateY(-100%); pointer-events: none; }
+        .top-bar h1 { font-size: 16px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 35vw; }
+
+        .btn-group { display: flex; gap: 8px; align-items: center; }
+        .btn {
+            background-color: var(--accent-color); color: white;
+            padding: 6px 12px; border: none; border-radius: 4px;
+            cursor: pointer; font-size: 14px; font-weight: bold;
+            display: inline-flex; align-items: center; gap: 4px;
+        }
+        .btn-secondary { background-color: #333; color: #ccc; border: 1px solid #555; }
+        .btn-danger { background-color: #e53935; color: white; }
+
+        input[type="file"] { display: none; }
+
+        #drop-zone {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(76, 175, 80, 0.85); z-index: 2000; display: none;
+            justify-content: center; align-items: center; font-size: 24px;
+            font-weight: bold; color: #fff;
+        }
+
+        .welcome-screen {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; height: 75vh; gap: 15px; text-align: center;
+            padding: 20px; margin-top: 50px;
+        }
+        .load-options { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 10px; }
+
+        #viewer { width: 100%; display: flex; flex-direction: column; align-items: center; flex-grow: 1; margin-top: 50px; }
+        #webtoon-container { width: 100%; }
+        .webtoon-page { width: 100%; max-width: var(--max-width); display: block; margin: 0 auto var(--img-gap); object-fit: contain; background: #161616; }
+
+        #paged-container {
+            display: none; width: 100%; height: calc(100dvh - 50px);
+            justify-content: center; align-items: center; position: relative; background-color: #000;
+        }
+        .paged-page { max-width: min(100%, var(--max-width)); max-height: 100%; object-fit: contain; }
+        body.paged-reading #viewer { margin-top: 0; }
+        body.paged-reading #paged-container { height: 100dvh; }
+        .page-click-area { position: absolute; top: 0; height: 100%; width: 35%; z-index: 50; }
+        #click-left { left: 0; } #click-right { right: 0; }
+
+        .floating-panel {
+            position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); right: 20px; background: rgba(20, 20, 20, 0.95);
+            padding: 10px 12px; border-radius: 8px; display: flex; flex-direction: column;
+            gap: 8px; z-index: 900; border: 1px solid #333;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5); align-items: stretch; min-width: 160px;
+        }
+        .floating-top-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+        .top-btn { background: rgba(76, 175, 80, 0.8); color: #fff; border: none; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .page-indicator { color: #aaa; font-size: 12px; text-align: right; cursor: pointer; padding: 2px 4px; border-radius: 3px; }
+        input[type="range"].floating-slider { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; accent-color: var(--accent-color); }
+
+        /* 放大版書櫃視窗 */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.8); z-index: 3000; justify-content: center; align-items: center;
+        }
+        .modal-content-large {
+            background-color: var(--panel-bg); width: 92%; max-width: 1000px; height: 85dvh;
+            border-radius: 10px; padding: 25px; box-sizing: border-box; display: flex; flex-direction: column;
+            gap: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+        }
+        /* 書櫃與設定使用整頁工作區。 */
+        #bookshelfModal { background: var(--bg-color); align-items: stretch; }
+        #bookshelfModal > .modal-content-large {
+            width: 100%; height: 100dvh; max-width: none; border-radius: 0; box-shadow: none;
+            padding: calc(14px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+                     calc(14px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+            gap: 12px;
+        }
+        #bookshelfModal .bookshelf-header { flex-shrink: 0; }
+        #bookshelfModal .filter-section { flex-shrink: 0; }
+        #bookshelfModal .filter-tags { max-height: 96px; overflow-y: auto; }
+        #bookshelfModal .author-sections { padding: 4px 3px 18px; }
+        #bookshelfModal .author-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+        #bookshelfModal .shelf-cover { height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
+        #bookshelfModal .shelf-title { font-size: 14px; line-height: 1.45; }
+        #bookshelfModal .shelf-card { min-width: 0; }
+        #bookshelfModal .shelf-body { min-height: 64px; }
+        #editBookModal { z-index: 3600; }
+        #editBookModal .modal-content-large { width: min(520px, calc(100vw - 28px)); height: auto; max-height: 90dvh; overflow-y:auto; padding: 22px; }
+        #editBookModal input, #editBookModal select { width: 100%; box-sizing: border-box; min-height: 44px; }
+        #editBookError { color: #ff8a80; font-size: 12px; min-height: 18px; }
+
+        .setting-item { display: flex; flex-direction: column; gap: 5px; }
+        .settings-section { padding: 12px; background: #262626; border: 1px solid #383838; border-radius: 10px; display: flex; flex-direction: column; gap: 12px; }
+        .settings-section h4 { margin: 0; color: #a5d6a7; font-size: 14px; }
+        #settingsModal { background: var(--bg-color); align-items:stretch; }
+        #settingsModal > .modal-content-large {
+            width:100%; max-width:none; height:100dvh; max-height:none; border-radius:0; box-shadow:none;
+            padding:calc(16px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right))
+                    calc(16px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+            gap:14px; min-height:0;
+        }
+        .settings-workspace { display:grid; grid-template-columns:220px minmax(0,1fr); flex:1; min-height:0; gap:22px; }
+        .settings-nav { display:flex; flex-direction:column; gap:8px; border-right:1px solid #3d3d3d; padding-right:16px; }
+        .settings-nav-button { width:100%; min-height:48px; text-align:left; justify-content:flex-start; background:transparent; color:#b9b9b9; border:1px solid transparent; border-radius:9px; }
+        .settings-nav-button[aria-selected="true"] { color:white; background:#244229; border-color:#446749; }
+        .settings-panel-wrap { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:3px 8px 22px 0; }
+        .settings-panel { display:none; width:min(100%,880px); margin:0 auto; flex-direction:column; gap:15px; }
+        .settings-panel.active { display:flex; }
+        .settings-panel > h3 { margin:2px 0 8px; font-size:20px; }
+        #shelfManagerModal > .modal-content-large {
+            width:min(760px,calc(100vw - 24px)); max-width:760px;
+            height:min(86dvh,850px) !important; max-height:calc(100dvh - 24px) !important;
+            padding:20px; overflow:hidden; min-height:0;
+        }
+        #shelfManagerModal .bookshelf-header { flex-shrink:0; }
+        #shelfManagerModal .manage-author-search,
+        #shelfManagerModal .author-add-row { flex-shrink:0; }
+        #manageAuthorsList { min-height:0; flex:1 1 0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px 8px 16px 2px; scrollbar-gutter:stable; }
+        #manageAuthorsList .manage-author-group { max-width:100%; }
+        @media(max-width:720px) {
+            .settings-workspace { display:flex; flex-direction:column; gap:10px; }
+            .settings-nav { flex-direction:row; overflow-x:auto; border-right:0; border-bottom:1px solid #3d3d3d; padding:0 0 10px; flex-shrink:0; }
+            .settings-nav-button { min-width:128px; width:auto; flex-shrink:0; }
+            .settings-panel-wrap { flex:1; }
+            #shelfManagerModal > .modal-content-large { padding:14px; height:92dvh !important; }
+        }
+        .import-choice { width: 100%; justify-content: flex-start; padding: 14px; border-radius: 9px; text-align: left; box-sizing: border-box; }
+        .import-note { margin: 0; color: #aaa; font-size: 12px; line-height: 1.5; }
+        select, input[type="text"], input[type="range"] { padding: 8px; border-radius: 4px; border: 1px solid #444; background-color: #2a2a2a; color: #fff; }
+        select, input[type="text"] { font-size: 16px; }
+        img { -webkit-touch-callout: none; }
+        .btn, .tag-pill, .select-card, .top-btn { min-height: 44px; box-sizing: border-box; }
+        .tag-pill { display: inline-flex; align-items: center; }
+
+        .bookshelf-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        .filter-section { display: flex; flex-direction: column; gap: 6px; }
+        .filter-title { font-size: 12px; color: #888; }
+        .filter-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+        .shelf-search-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+        .shelf-search-bar input { flex:1; min-width:220px; min-height:44px; border-radius:9px; padding:10px 14px; }
+        .shelf-filter-details { background:#242424; border:1px solid #414141; border-radius:9px; padding:10px 12px; }
+        .shelf-filter-details summary { cursor:pointer; color:#b8d9b9; font-size:13px; font-weight:650; }
+        .shelf-filter-detail-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-top:12px; }
+        .shelf-filter-detail-grid label { display:flex; flex-direction:column; gap:6px; color:#aaa; font-size:12px; }
+        .shelf-filter-detail-grid select { min-height:42px; width:100%; }
+        .shelf-search-count { color:#969b99; font-size:12px; margin-left:auto; }
+        .manage-author-search { width:100%; min-height:44px; box-sizing:border-box; margin:10px 0; }
+        .manage-author-group { border:1px solid #414141; border-radius:9px; padding:9px 12px; margin-bottom:8px; }
+        .manage-author-group summary { cursor:pointer; font-weight:600; min-height:30px; }
+        .shelf-manager-nav { display:flex; gap:8px; flex-shrink:0; }
+        .shelf-manager-nav button[aria-pressed="true"] { background:#244229; border-color:#446749; }
+        .shelf-manager-panel { display:flex; flex:1; min-height:0; flex-direction:column; gap:10px; }
+        .library-source-controls { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 14px; }
+        #nativeLibrarySourceStatus { color:#aaa; font-size:12px; }
+        .shelf-manager-panel[hidden], #nativeLibrarySources[hidden] { display:none; }
+        #manageTagsList { overflow-y:auto; }
+        .manage-series-actions { display:flex; gap:6px; flex-wrap:wrap; }
+        
+        .tag-pill { background: #333; color: #aaa; padding: 5px 12px; border-radius: 14px; font-size: 12px; cursor: pointer; border: 1px solid #444; }
+        .tag-pill.active { background: var(--accent-color); color: white; border-color: var(--accent-color); }
+        .tag-pill.author-pill.active { background: #008CBA; border-color: #008CBA; }
+
+        /* 資料夾卡片網格 (Grid) */
+        .bookshelf-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+            overflow-y: auto;
+            flex-grow: 1;
+            padding: 5px;
+        }
+        .author-sections { overflow-y: auto; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+        .author-section { border: 1px solid #3a3a3a; background: #202020; border-radius: 10px; overflow: hidden; flex-shrink: 0; }
+        .author-grid { padding: 12px; overflow: visible; }
+        .series-section { margin: 10px 12px; border: 1px solid #414141; border-radius: 8px; background: #252525; overflow: hidden; }
+        .series-header { display: flex; width: 100%; border: 0; background: #333; color: #eee; align-items: center; gap: 8px; text-align: left; padding: 10px 14px; cursor: pointer; min-height: 44px; }
+        #renameSeriesDialog { width: min(420px, calc(100vw - 40px)); box-sizing: border-box; padding: 20px; border: 1px solid #555; border-radius: 12px; background: #252525; color: #eee; }
+        #renameSeriesDialog::backdrop { background: rgba(0,0,0,.65); }
+        #renameSeriesName { width: 100%; box-sizing: border-box; min-height: 44px; }
+        .shelf-edit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #444; }
+        .shelf-edit-row > span { flex: 1 1 180px; overflow-wrap: anywhere; }
+        .shelf-drag-handle { width: 44px; height: 44px; border: 1px solid #555; border-radius: 8px; background: #303030; color: #eee; font-size: 22px; cursor: grab; user-select: none; }
+        .shelf-drag-handle:active { cursor: grabbing; }
+        .shelf-edit-row.is-dragging { opacity: .45; }
+        .shelf-edit-row.drop-before { box-shadow: inset 0 3px var(--accent-color); }
+        .shelf-edit-row.drop-after { box-shadow: inset 0 -3px var(--accent-color); }
+        .shelf-edit-hint { color: #bbb; font-size: 13px; }
+        .rename-series-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+        .series-header .series-count { margin-left: auto; font-size: 12px; color: #bbb; }
+        .series-section.collapsed .author-grid { display: none; }
+        .series-section.collapsed .series-arrow { transform: rotate(-90deg); }
+        .series-arrow { display: inline-block; transition: transform .15s; }
+        .reader-next-episode { border: 1px solid #4CAF50; border-radius: 8px; background: #1c3922; color: #fff; padding: 10px 12px; cursor: pointer; min-height: 44px; max-width: 220px; text-align: center; font-weight: 600; }
+        .reader-next-episode[hidden] { display: none; }
+        .shelf-card { position: relative; }
+        .card-more { position: absolute; top: 6px; right: 6px; border: 1px solid #777; border-radius: 8px; background: rgba(0,0,0,.83); color: #fff; width: 44px; height: 44px; font-size: 22px; cursor: pointer; z-index: 1; }
+        .card-context-menu { position: fixed; z-index: 3500; width: min(280px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 10px; background: #303030; border: 1px solid #666; border-radius: 10px; box-shadow: 0 10px 32px rgba(0,0,0,.65); display: flex; flex-direction: column; gap: 8px; }
+        .card-context-menu label { font-size: 12px; color: #bbb; display: flex; flex-direction: column; gap: 4px; }
+        .card-context-menu select { width: 100%; min-height: 44px; }
+        .card-context-menu button { justify-content: center; min-height: 44px; }
+
+        .shelf-card {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #444;
+            transition: transform 0.2s, border-color 0.2s;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .shelf-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent-color);
+        }
+
+        .shelf-cover {
+            width: 100%;
+            height: 180px;
+            background-color: #1a1a1a;
+            object-fit: cover;
+            border-bottom: 1px solid #444;
+        }
+
+        .shelf-body {
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-grow: 1;
+            justify-content: space-between;
+        }
+
+        .shelf-title {
+            margin: 0;
+            font-size: 14px;
+            color: #fff;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            line-height: 1.3;
+        }
+
+        .shelf-meta {
+            font-size: 11px;
+            color: #aaa;
+            margin: 0;
+        }
+
+        .shelf-actions {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            margin-top: 4px;
+        }
+        .select-card { padding: 3px 6px; font-size: 16px; background: #1a1a1a; border-color: #555; cursor: pointer; flex-grow: 1; min-width: 0; }
+        @media (max-width: 600px) {
+            .bookshelf-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+            .modal-content-large { padding: 12px; width: 97%; }
+            .top-bar { gap: 6px; }
+            .top-bar h1 { max-width: 23vw; }
+            .btn-group { gap: 4px; }
+            .btn-group .btn { padding: 6px; font-size: 12px; }
+            .floating-panel { right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+            #bookshelfModal > .modal-content-large { padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); gap: 10px; }
+            #bookshelfModal .bookshelf-header h3 { font-size: 17px !important; }
+            #bookshelfModal .bookshelf-header .btn { font-size: 12px !important; padding: 6px 8px !important; }
+            #bookshelfModal .author-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 8px; }
+            #bookshelfModal .filter-tags { max-height: 86px; }
+        }
+
+        .manage-tags-list { display: flex; flex-direction: column; gap: 8px; }
+        .manage-tag-item { display: flex; justify-content: space-between; align-items: center; background: #2a2a2a; padding: 6px 12px; border-radius: 4px; }
+
+        details summary { cursor: pointer; color: #4CAF50; font-weight: bold; padding: 5px 0; user-select: none; }
+        #debugConsole {
+            background: #000; color: #00ff00; font-family: monospace; font-size: 11px;
+            padding: 10px; height: 120px; overflow-y: auto; border: 1px solid #333;
+            border-radius: 4px; white-space: pre-wrap; margin-top: 5px;
+        }
+
+        /* v1.5.9 — Native folder selector and author-level actions */
+        .native-import-mode { display:flex; flex-direction:column; gap:12px; padding:14px; border:1px solid #45614a; border-radius:12px; background:#202a22; }
+        .native-import-mode[hidden] { display:none; }
+        .native-import-title { font-weight:700; color:#b8e6bb; }
+        .native-import-option { display:flex; align-items:flex-start; gap:12px; padding:12px; background:#252e27; border:1px solid #435147; border-radius:9px; cursor:pointer; }
+        .native-import-option:has(input:checked) { border-color:#4caf50; background:#263a2a; }
+        .native-import-option input { accent-color:#4caf50; width:20px; height:20px; flex-shrink:0; margin:1px 0 0; }
+        .native-import-option span { display:flex; flex-direction:column; gap:5px; }
+        .native-import-option small { line-height:1.5; color:#b0b0b0; font-size:12px; }
+        .native-import-warning { color:#d8bb8c; font-size:12px; line-height:1.7; margin:0; }
+        .native-import-apply { justify-content:center; min-height:44px; }
+        .manage-author-remove-all { margin-left:8px; }
+
+        .shelf-author-picker { min-width: 0; flex: 0 0 auto; border-bottom: 1px solid #3e3e3e; padding: 4px 0 8px; }
+        .shelf-author-picker summary { cursor: pointer; padding: 7px 4px; overflow-wrap: anywhere; }
+        #shelfAuthorSearch { width: 100%; box-sizing: border-box; min-height: 36px; padding: 6px 10px; color: #eee; background: #252525; border: 1px solid #555; border-radius: 8px; }
+        .shelf-author-rail {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+            max-height: min(150px, 24vh); overflow-y: auto; overscroll-behavior: contain;
+            padding: 6px 4px 4px; scrollbar-width: thin;
+        }
+        .shelf-author-tab {
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            border: 1px solid #4a4a4a; color: #ccc; background: #292929;
+            border-radius: 8px; padding: 6px 10px; min-height: 36px;
+            cursor: pointer; min-width: 0; text-align: left; font-size: 14px;
+        }
+        .shelf-author-tab[hidden], .shelf-author-picker[hidden] { display: none; }
+        .shelf-author-tab[aria-pressed="true"] { background: #20402a; color: #fff; border-color: #4CAF50; }
+        .shelf-author-tab:focus-visible { outline: 2px solid #89d990; outline-offset: 1px; }
+        .shelf-author-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .shelf-author-tab-count { color: #aaa; font-size: 12px; flex-shrink: 0; }
+        #shelfAuthorEmpty { margin: 6px 4px 0; color: #aaa; font-size: 13px; }
+        #bookshelfModal .author-sections { overflow-y: auto; overflow-x: hidden; flex: 1 1 auto; min-height: 0; }
+        #bookshelfModal .author-section { overflow: visible; background: transparent; border: 0; }
+        #bookshelfModal .series-section { margin: 12px 0; }
+        #bookshelfModal .author-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+        @media (max-width: 600px) {
+            #bookshelfModal .author-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="drop-zone">📥 釋放滑鼠以匯入漫畫</div>
+
+    <div id="loading-overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:4000; flex-direction:column; justify-content:center; align-items:center; gap:10px; color:#fff;">
+        <div style="font-size: 20px;">⚡ 正在處理漫畫資料...</div>
+        <div id="loading-detail" style="color: #aaa; font-size: 14px;">請稍候</div>
+    </div>
+
+    <!-- 頂部導航列 -->
+    <div class="top-bar" id="topBar">
+        <h1 id="mangaTitle">漫畫閱讀輔助器</h1>
+        <div class="btn-group">
+            <button type="button" class="btn btn-secondary" onclick="openBookshelf()">📚 書櫃</button>
+            <button type="button" class="btn btn-secondary" onclick="openModal('settingsModal')">⚙️ 設定</button>
+            <button type="button" class="btn" onclick="openModal('importModal')">＋ 新增漫畫</button>
+        </div>
+    </div>
+
+    <!-- 閱讀檢視器 -->
+    <div id="viewer">
+        <div class="welcome-screen" id="welcomeScreen">
+            <h2>歡迎使用漫畫瀏覽器 v1.5.9</h2>
+            <p style="color: #aaa; max-width: 450px;">
+                全新升級大型圖庫書櫃，支援<b>首頁封面預覽</b>、<b>作者/群組分類</b>與<b>雙維度篩選</b>！
+            </p>
+            <div class="load-options">
+                <button type="button" class="btn" onclick="openModal('importModal')">＋ 新增漫畫（資料夾／ZIP）</button>
+                <label class="btn" style="padding: 10px 20px; background-color: #555;">
+                    🖼️ 選取圖片
+                    <input type="file" class="imagesTrigger" accept="image/*" multiple>
+                </label>
+            </div>
+        </div>
+
+        <div id="webtoon-container"></div>
+        <div id="paged-container">
+            <div class="page-click-area" id="click-left" onclick="prevPage()" title="上一頁"></div>
+            <div class="page-click-area" id="click-right" onclick="nextPage()" title="下一頁"></div>
+            <img id="pagedImage" class="paged-page" alt="漫畫頁面">
+        </div>
+    </div>
+
+    <!-- 新增漫畫入口：連結資料夾不複製資料、匯入才佔用瀏覽器儲存空間。 -->
+    <div class="modal" id="importModal">
+        <div class="modal-content-large" style="max-width:460px; height:auto; max-height:90dvh; overflow-y:auto;">
+            <div class="bookshelf-header">
+                <h3 style="margin:0;">＋ 新增漫畫</h3>
+                <button type="button" class="btn btn-secondary" onclick="closeModal('importModal')">關閉</button>
+            </div>
+            <section id="nativeImportModePanel" class="native-import-mode" hidden>
+                <div class="native-import-title">本機漫畫資料夾匯入方式</div>
+                <label class="native-import-option"><input type="radio" name="nativeImportMode" value="author" checked>
+                    <span><strong>選取作者資料夾</strong><small>以所選資料夾名稱作為作者；其下為作品 → 集數（建議）</small></span></label>
+                <label class="native-import-option"><input type="radio" name="nativeImportMode" value="library">
+                    <span><strong>選取多作者收藏根目錄</strong><small>所選目錄的下一層為作者，再往下辨識作品與集數</small></span></label>
+                <p class="native-import-warning">目前 App 一次只維護一個根目錄。再次選取會取代目前掃描的書櫃，不會把不同作者逐次累加；外接硬碟需保持連線。</p>
+                <button type="button" class="btn native-import-apply" onclick="confirmNativeImportMode()">選擇資料夾並載入</button>
+            </section>
+            <button type="button" class="btn import-choice" onclick="linkLocalFolder()">🔗 直接連結本機資料夾（不複製圖片）</button>
+            <p class="import-note">適合 Mac 大型漫畫庫。每個選取的資料夾視為一本漫畫，重新開啟時可能需要授權；Brave 若未開啟 File System Access API，請改用下方匯入方式。</p>
+            <button type="button" class="btn import-choice" onclick="linkAuthorLibrary()">📚 建立／更新作者漫畫庫（作者 → 作品 → 集數）</button>
+            <p class="import-note">選取最外層的「作者」資料夾，例如「空之」。系統掃描各作品及集數資料夾，建立書櫃索引但不複製圖片。新增集數後再次選取相同作者資料夾即可增量更新。</p>
+            <label class="btn btn-secondary import-choice">📂 暫時開啟資料夾（不複製／免啟用 API）
+                <input type="file" id="sessionFolderInput" webkitdirectory directory multiple>
+            </label>
+            <p class="import-note">Brave 相容方案：本次開啟期間可在書櫃閱讀，重新整理或關閉頁面後需重新選取資料夾。</p>
+            <label class="btn btn-secondary import-choice">📁 匯入圖片資料夾（複製至資料庫）
+                <input type="file" id="folderInput" webkitdirectory directory multiple>
+            </label>
+            <label class="btn btn-secondary import-choice">📦 匯入 ZIP／CBZ（複製至資料庫）
+                <input type="file" class="zipTrigger" accept=".zip,.cbz,application/zip,application/octet-stream">
+            </label>
+            <p class="import-note">匯入型漫畫可離線閱讀，但會計入瀏覽器儲存配額；連結型漫畫需要原始資料夾保持可存取。</p>
+        </div>
+    </div>
+
+    <!-- 右下角懸浮互動面板 -->
+    <div class="floating-panel" id="floatingPanel" style="display: none;">
+        <div class="floating-top-row">
+            <button type="button" class="top-btn" onclick="scrollToTop()">▲ Top</button>
+            <div class="page-indicator" id="pageIndicator" onclick="promptJumpPage()" title="點擊直接輸入頁數跳轉">1 / 1</div>
+        </div>
+            <button type="button" id="nextEpisodeButton" class="reader-next-episode" hidden onclick="openNextEpisode()">下一集 →</button>
+        <input type="range" id="pageRange" class="floating-slider" min="0" max="100" value="0">
+    </div>
+
+    <!-- 放大版書櫃視窗 -->
+    <div class="modal" id="bookshelfModal">
+        <div class="modal-content-large">
+            <div class="bookshelf-header">
+                <h3 style="margin: 0; font-size: 18px;">📚 我的書櫃</h3>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" class="btn btn-secondary" onclick="openShelfManager()">編輯</button>
+                    <button type="button" class="btn btn-secondary" style="padding: 4px 10px;" onclick="closeModal('bookshelfModal')">✕</button>
+                </div>
+            </div>
+
+            <div class="filter-section">
+                <div class="shelf-search-bar">
+                    <input type="search" id="bookshelfSearch" placeholder="搜尋漫畫、作者、作品或標籤…" aria-label="搜尋書櫃" autocomplete="off">
+                    <button type="button" class="btn btn-secondary" onclick="clearShelfFilters()">清除</button>
+                    <span class="shelf-search-count" id="shelfSearchCount"></span>
+                </div>
+                <details class="shelf-filter-details" id="shelfAdvancedFilters">
+                    <summary>標籤篩選</summary>
+                    <div class="shelf-filter-detail-grid">
+                        <label>標籤<div id="filterCategoryContainer"></div></label>
+                    </div>
+                </details>
+            </div>
+
+            <details class="shelf-author-picker" id="shelfAuthorPicker" open>
+                <summary id="shelfAuthorSummary">切換作者</summary>
+                <input type="search" id="shelfAuthorSearch" placeholder="搜尋作者名稱…" aria-label="搜尋作者名稱" autocomplete="off">
+                <div class="shelf-author-rail" id="shelfAuthorRail" role="group" aria-label="作者快速切換"></div>
+                <p id="shelfAuthorEmpty" role="status" hidden>找不到符合的作者</p>
+            </details>
+            <div class="author-sections" id="bookshelfGrid">
+                <p style="color: #888; text-align: center; grid-column: 1 / -1;">載入中...</p>
+            </div>
+        </div>
+    </div>
+
+    <dialog id="renameSeriesDialog" aria-labelledby="renameSeriesTitle">
+        <form method="dialog">
+            <h3 id="renameSeriesTitle">重新命名作品群組</h3>
+            <label for="renameSeriesName" id="renameSeriesLabel">群組名稱</label>
+            <input type="text" id="renameSeriesName" maxlength="100" required autofocus>
+            <div class="rename-series-buttons">
+                <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">取消</button>
+                <button class="btn" value="save">儲存</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- 單一編輯表單：一次修改漫畫名稱、作者、作品、集數與類型。 -->
+    <div class="modal" id="editBookModal" role="dialog" aria-modal="true" aria-labelledby="editBookHeading">
+        <form class="modal-content-large" id="editBookForm">
+            <h3 id="editBookHeading" style="margin:0;">✏️ 編輯漫畫資訊</h3>
+            <div class="setting-item"><label for="editBookTitle">漫畫名稱</label><input type="text" id="editBookTitle" maxlength="200" required></div>
+            <div class="setting-item"><label for="editBookAuthor">作者（可輸入或從建議選取）</label><input type="text" id="editBookAuthor" list="editBookAuthorList" maxlength="100" autocomplete="off" required><datalist id="editBookAuthorList"></datalist></div>
+            <div class="setting-item"><label for="editBookSeries">作品群組（可選取或輸入新群組）</label><input type="text" id="editBookSeries" list="editBookSeriesList" maxlength="100" autocomplete="off" placeholder="留空即未分組"><datalist id="editBookSeriesList"></datalist></div>
+            <div class="setting-item"><label for="editBookEpisode">集數排序（可留空，自動辨識檔名）</label><input type="number" id="editBookEpisode" min="0" step="any" placeholder="例如 1、2、3"></div>
+            <div class="setting-item"><label for="editBookCategory">類型／標籤</label><select id="editBookCategory"></select></div>
+            <div id="editBookError" aria-live="polite"></div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary" onclick="closeEditBook()">取消</button>
+                <button type="submit" class="btn" id="editBookSave">儲存所有變更</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="modal" id="shelfManagerModal" role="dialog" aria-modal="true" aria-labelledby="shelfManagerTitle">
+        <div class="modal-content-large">
+            <div class="bookshelf-header">
+                <h3 id="shelfManagerTitle" style="margin:0;">編輯書櫃</h3>
+                <button type="button" class="btn btn-secondary" onclick="closeModal('shelfManagerModal')">關閉</button>
+            </div>
+            <div class="shelf-manager-nav" role="group" aria-label="書櫃編輯項目">
+                <button type="button" class="btn btn-secondary" id="shelfManagerAuthorsTab" aria-controls="shelfManagerAuthors" aria-pressed="true" onclick="showShelfManagerPanel('authors')">作者與作品</button>
+                <button type="button" class="btn btn-secondary" id="shelfManagerTagsTab" aria-controls="shelfManagerTags" aria-pressed="false" onclick="showShelfManagerPanel('tags')">標籤</button>
+            </div>
+            <section class="shelf-manager-panel" id="shelfManagerAuthors" aria-labelledby="shelfManagerAuthorsTab">
+                <div class="author-add-row" style="display:flex; gap:6px;">
+                    <input type="text" id="newAuthorInput" placeholder="新增作者名稱" aria-label="新增作者名稱" style="flex-grow:1;">
+                    <button type="button" class="btn" onclick="addNewAuthor()">新增</button>
+                </div>
+                <input type="search" class="manage-author-search" id="manageAuthorSearch" placeholder="搜尋作者或作品群組…" aria-label="搜尋作者或群組">
+                <div class="manage-tags-list" id="manageAuthorsList"></div>
+            </section>
+            <section class="shelf-manager-panel" id="shelfManagerTags" aria-labelledby="shelfManagerTagsTab" hidden>
+                <div style="display:flex; gap:6px;">
+                    <input type="text" id="newTagInput" placeholder="新增標籤名稱" aria-label="新增標籤名稱" style="flex-grow:1;">
+                    <button type="button" class="btn" onclick="addNewTag()">新增</button>
+                </div>
+                <div class="manage-tags-list" id="manageTagsList"></div>
+            </section>
+        </div>
+    </div>
+
+    <!-- 設定視窗 -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-content-large">
+            <div class="bookshelf-header">
+                <h3 style="margin:0;">⚙️ 設定</h3>
+                <button type="button" class="btn btn-secondary" onclick="closeModal('settingsModal')">關閉</button>
+            </div>
+            <div class="settings-workspace">
+                <nav class="settings-nav" role="tablist" aria-label="設定分類">
+                    <button type="button" role="tab" class="btn settings-nav-button" aria-selected="true" aria-controls="settingsReadingPanel" onclick="showSettingsPanel('reading')">📖 閱讀與顯示</button>
+                    <button type="button" role="tab" class="btn settings-nav-button" aria-selected="false" aria-controls="settingsDataPanel" onclick="showSettingsPanel('data')">📂 資料與匯出</button>
+                    <button type="button" role="tab" class="btn settings-nav-button" aria-selected="false" aria-controls="settingsSystemPanel" onclick="showSettingsPanel('system')">🛠️ 系統與除錯</button>
+                </nav>
+                <div class="settings-panel-wrap">
+                    <div id="settingsReadingPanel" class="settings-panel active" role="tabpanel">
+                        <h3>閱讀與顯示</h3>
+            <section class="settings-section">
+                <h4>📖 閱讀模式</h4>
+            <div class="setting-item">
+                <label>閱讀模式</label>
+                <select id="modeSelect">
+                    <option value="webtoon">直式條漫模式 (Webtoon)</option>
+                    <option value="paged" selected>左右翻頁模式 (Paged)</option>
+                </select>
+            </div>
+            </section>
+            <section class="settings-section">
+                <h4>🖼️ 圖片顯示</h4>
+            <div class="setting-item">
+                <label>頁面顯示寬度</label>
+                <select id="widthSelect">
+                    <option value="600px" selected>窄 (600px)</option>
+                    <option value="800px">適中 (800px)</option>
+                    <option value="1000px">寬 (1000px)</option>
+                    <option value="100%">全螢幕 (100%)</option>
+                </select>
+            </div>
+            <div class="setting-item">
+                <label>圖片間距</label>
+                <select id="gapSelect">
+                    <option value="0px" selected>無縫 (0px)</option>
+                    <option value="5px">小間距 (5px)</option>
+                    <option value="15px">大間距 (15px)</option>
+                </select>
+            </div>
+            </section>
+
+                    </div>
+                    <div id="settingsDataPanel" class="settings-panel" role="tabpanel">
+                        <h3>資料與匯出</h3>
+
+            <section class="settings-section">
+                <h4>📤 匯出完整書櫃</h4>
+                <p id="exportLibraryDescription" style="color:#aaa;font-size:12px;line-height:1.6;margin:0;">將漫畫匯出為「作者／作品／集數／圖片」資料夾，並附上漫畫資訊 JSON。可在 macOS App 選擇匯出根目錄直接讀圖。需使用支援資料夾寫入權限的 Chromium／Brave 安全來源。</p>
+                <button type="button" id="exportLibraryButton" class="btn" onclick="exportBookshelfFolder()">選擇匯出位置並開始</button>
+                <button type="button" id="restoreLibraryButton" class="btn btn-secondary" hidden>從完整備份還原</button>
+                <div id="exportLibraryStatus" role="status" aria-live="polite" style="font-size:12px;color:#aaa;line-height:1.5;white-space:pre-wrap;"></div>
+            </section>
+
+            <section class="settings-section" id="nativeLibrarySources" hidden>
+                <h4>書櫃來源</h4>
+                <ul id="nativeLibrarySourceList" style="margin:0; padding-left:20px; overflow-wrap:anywhere;"></ul>
+                <div id="nativeLibrarySourceStatus" role="status" aria-live="polite"></div>
+            </section>
+
+            <section class="settings-section">
+                <h4>💾 儲存空間</h4>
+                <div style="display:flex; justify-content:flex-end;">
+                    <button type="button" class="btn btn-secondary" style="font-size:12px;" onclick="refreshStorageStatus()">重新查詢</button>
+                </div>
+                <div id="storageStatus" style="color:#aaa; font-size:12px;">儲存空間：檢查中</div>
+                <div style="height:6px; border-radius:4px; background:#444; overflow:hidden;">
+                    <div id="storageMeter" style="height:100%; width:0; background:#4CAF50; transition:width .2s;"></div>
+                </div>
+                <small style="color:#888; line-height:1.5;">配額由瀏覽器分配，無法在此手動擴增。連結型資料夾不會將原始圖片複製到 IndexedDB。</small>
+            </section>
+                    </div>
+                    <div id="settingsSystemPanel" class="settings-panel" role="tabpanel">
+                        <h3>系統與除錯</h3>
+            <details class="settings-section">
+                <summary>🐛 系統除錯報表 (Debug Tool)</summary>
+                <div id="debugConsole">系統初始化完畢...</div>
+                <div style="display: flex; gap: 6px; margin-top: 6px;">
+                    <button type="button" class="btn btn-secondary" style="font-size: 11px;" onclick="copyDebugReport()">📋 產生與複製報表</button>
+                    <button type="button" class="btn btn-secondary" style="font-size: 11px;" onclick="clearDebugConsole()">清除 Log</button>
+                </div>
+            </details>
+            <div style="text-align:center; color:#777; font-size:12px;">版本：v1.5.9</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const debugLogs = [];
+        function logDebug(msg, type = 'info') {
+            const time = new Date().toLocaleTimeString();
+            const logItem = `[${time}] [${type.toUpperCase()}] ${msg}`;
+            debugLogs.push(logItem);
+            if (debugLogs.length > 50) debugLogs.shift();
+
+            const consoleEl = document.getElementById('debugConsole');
+            if (consoleEl) {
+                const color = type === 'error' ? '#ff4d4d' : (type === 'warn' ? '#ffcc00' : '#00ff00');
+                const line = document.createElement('div');
+                line.style.color = color;
+                line.textContent = logItem;
+                consoleEl.appendChild(line);
+                consoleEl.scrollTop = consoleEl.scrollHeight;
+            }
+            console.log(logItem);
+        }
+
+        function copyDebugReport() {
+            const report = `=== 漫畫瀏覽器 v1.5.9 診斷報表 ===\n時間: ${new Date().toLocaleString()}\n歷史紀錄 (${debugLogs.length} 條):\n${debugLogs.join('\n')}\n=======================================`;
+            (navigator.clipboard?.writeText(report) || Promise.reject(new Error('剪貼簿不可用'))).then(() => {
+                alert("除錯報表已複製到剪貼簿！");
+            }).catch(() => {
+                prompt("請手動複製以下報表內容：", report);
+            });
+        }
+
+        function clearDebugConsole() {
+            debugLogs.length = 0;
+            document.getElementById('debugConsole').innerHTML = 'Log 已清除...';
+        }
+
+        let db;
+        let currentMangaMeta = null;
+        let currentMangaPages = null;
+        let currentIndex = 0;
+        let pagedObjectURL = null;
+        let pageObserver = null;
+        let progressObserver = null;
+        let shelfMetaCache = [];
+        const sessionBooks = new Map(); // 本次工作階段，僅保留 File 參照，不存圖片進 IndexedDB
+        let legacyCoverQueue = Promise.resolve();
+        const pendingLegacyCovers = new Set();
+        let readingGeneration = 0;
+        let shelfCoverObjectURLs = []; // 書櫃封面專用清理池
+        let isDraggingSlider = false;
+
+        let currentCategoryFilter = '全部';
+        let currentShelfSearch = '';
+        let activeShelfAuthor = null;
+        let collapsedAuthors = new Set();
+        try { collapsedAuthors = new Set(JSON.parse(localStorage.getItem('manga_collapsed_authors') || '[]')); } catch (_) {}
+        const savedSeriesGroups = (() => {
+            try { const x = JSON.parse(localStorage.getItem('manga_series_groups') || '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
+            catch (_) { return {}; }
+        })();
+        const shelfSeriesOrder = new Map();
+        try {
+            const data = JSON.parse(localStorage.getItem('manga_series_order') || '{}');
+            for (const [author, names] of Object.entries(data)) {
+                if (Array.isArray(names)) shelfSeriesOrder.set(author, names.filter(name => typeof name === 'string'));
+            }
+        } catch (_) {}
+        function saveShelfSeriesOrder() {
+            localStorage.setItem('manga_series_order', JSON.stringify(Object.fromEntries(shelfSeriesOrder)));
+        }
+        function orderedSeries(author, names) {
+            const remaining = new Set(names);
+            const ordered = (shelfSeriesOrder.get(author) || []).filter(name => remaining.delete(name));
+            return [...ordered, ...[...remaining].sort((a, b) => a.localeCompare(b, 'zh-TW'))];
+        }
+        function renderAuthorSeries(author, container) {
+            const hint = document.createElement('p');
+            hint.className = 'shelf-edit-hint';
+            hint.textContent = '拖曳作品左側的把手來調整順序。';
+            const list = document.createElement('div');
+            container.append(hint, list);
+            const render = () => {
+                const counts = new Map((savedSeriesGroups[author] || []).map(name => [name, 0]));
+                for (const book of shelfMetaCache) {
+                    if ((book.author || '未知作者') !== author) continue;
+                    const name = book.series || '未分組';
+                    counts.set(name, (counts.get(name) || 0) + 1);
+                }
+                const names = orderedSeries(author, counts.keys());
+                list.replaceChildren();
+                hint.hidden = names.length < 2;
+                if (!names.length) list.textContent = '這位作者目前沒有作品群組';
+                let draggedIndex = null;
+                let dropRow = null;
+                const clearDrop = () => {
+                    dropRow?.classList.remove('drop-before', 'drop-after');
+                    dropRow = null;
+                };
+                const moveSeries = (from, to, restoreFocus = false) => {
+                    if (from === to || to < 0 || to >= names.length) return;
+                    const [name] = names.splice(from, 1);
+                    names.splice(to, 0, name);
+                    shelfSeriesOrder.set(author, names);
+                    saveShelfSeriesOrder();
+                    renderBookshelf();
+                    render();
+                    if (restoreFocus) list.children[to]?.querySelector('.shelf-drag-handle')?.focus();
+                };
+                names.forEach((name, index) => {
+                    const row = document.createElement('div');
+                    row.className = 'shelf-edit-row';
+                    const label = document.createElement('span');
+                    label.textContent = `${name} · ${counts.get(name)} 集`;
+                    row.appendChild(label);
+                    if (names.length > 1) {
+                        const handle = document.createElement('button');
+                        handle.type = 'button';
+                        handle.className = 'shelf-drag-handle';
+                        handle.textContent = '⠿';
+                        handle.title = '拖曳調整順序';
+                        handle.setAttribute('aria-label', `調整「${name}」順序，可拖曳或按方向鍵`);
+                        handle.draggable = true;
+                        handle.addEventListener('dragstart', event => {
+                            draggedIndex = index;
+                            event.dataTransfer.effectAllowed = 'move';
+                            event.dataTransfer.setData('text/plain', name);
+                            const bounds = row.getBoundingClientRect();
+                            event.dataTransfer.setDragImage(row, event.clientX - bounds.left, event.clientY - bounds.top);
+                            row.classList.add('is-dragging');
+                        });
+                        handle.addEventListener('dragend', () => {
+                            draggedIndex = null;
+                            row.classList.remove('is-dragging');
+                            clearDrop();
+                        });
+                        handle.addEventListener('keydown', event => {
+                            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                            event.preventDefault();
+                            moveSeries(index, index + (event.key === 'ArrowUp' ? -1 : 1), true);
+                        });
+                        row.prepend(handle);
+
+                        const dropIndex = event => {
+                            const bounds = row.getBoundingClientRect();
+                            const after = event.clientY >= bounds.top + bounds.height / 2;
+                            if (index === draggedIndex) return index;
+                            return index + Number(after) - Number(draggedIndex < index);
+                        };
+                        row.addEventListener('dragover', event => {
+                            if (draggedIndex === null) return;
+                            event.preventDefault();
+                            clearDrop();
+                            const target = dropIndex(event);
+                            event.dataTransfer.dropEffect = target === draggedIndex ? 'none' : 'move';
+                            if (target === draggedIndex) return;
+                            row.classList.add(target < index || (target === index && draggedIndex > index) ? 'drop-before' : 'drop-after');
+                            dropRow = row;
+                        });
+                        row.addEventListener('dragleave', event => {
+                            if (dropRow === row && !row.contains(event.relatedTarget)) clearDrop();
+                        });
+                        row.addEventListener('drop', event => {
+                            if (draggedIndex === null) return;
+                            event.preventDefault();
+                            const from = draggedIndex;
+                            const to = dropIndex(event);
+                            draggedIndex = null;
+                            list.children[from]?.classList.remove('is-dragging');
+                            clearDrop();
+                            moveSeries(from, to);
+                        });
+                    }
+                    if (name !== '未分組') {
+                        for (const [text, removing] of [['重新命名', false], ['移除', true]]) {
+                            const action = document.createElement('button');
+                            action.type = 'button';
+                            action.className = removing ? 'btn btn-danger' : 'btn btn-secondary';
+                            action.textContent = text;
+                            action.setAttribute('aria-label', `${text}「${name}」群組`);
+                            action.addEventListener('click', async () => {
+                                action.disabled = true;
+                                try {
+                                    await manageSeriesGroup(author, name, removing);
+                                    renderAuthorManager();
+                                } finally {
+                                    action.disabled = false;
+                                }
+                            });
+                            row.appendChild(action);
+                        }
+                    }
+                    list.appendChild(row);
+                });
+            };
+            render();
+        }
+        let collapsedSeries = new Set();
+        try { collapsedSeries = new Set(JSON.parse(localStorage.getItem('manga_collapsed_series') || '[]')); } catch (_) {}
+        const episodeNumber = m => {
+            if (Number.isFinite(Number(m.episode)) && m.episode !== '' && m.episode != null) return Number(m.episode);
+            const match = String(m.title || '').match(/(?:第\s*(\d+(?:\.\d+)?)\s*[集卷話]|(?:^|[\s_\-])(?:EP|Episode|Vol|Volume)\.?\s*(\d+(?:\.\d+)?)|(?:^|[\s_\-])(\d+(?:\.\d+)?)(?:\s*$))/i);
+            return match ? Number(match[1] || match[2] || match[3]) : null;
+        };
+        const seriesSort = (a,b) => {
+            const x = episodeNumber(a), y = episodeNumber(b);
+            if (x != null && y != null && x !== y) return x-y;
+            if (x != null && y == null) return -1;
+            if (x == null && y != null) return 1;
+            return a.title.localeCompare(b.title, 'zh-TW', {numeric:true});
+        };
+        const seriesKey = (author,series) => JSON.stringify([author,series]);
+        function requestShelfName(oldName, title, label) {
+            const dialog = document.getElementById('renameSeriesDialog');
+            const input = document.getElementById('renameSeriesName');
+            document.getElementById('renameSeriesTitle').textContent = title;
+            document.getElementById('renameSeriesLabel').textContent = label;
+            dialog.returnValue = '';
+            input.value = oldName;
+            return new Promise(resolve => {
+                dialog.addEventListener('close', () => {
+                    resolve(dialog.returnValue === 'save' ? input.value.trim() : null);
+                }, { once: true });
+                dialog.showModal();
+                input.select();
+            });
+        }
+        async function manageSeriesGroup(author, oldName, remove = false) {
+            if (oldName === '未分組') return;
+            let next = '未分組';
+            if (remove) {
+                if (!confirm(`移除「${oldName}」群組？群組內漫畫會移到「未分組」，不會刪除圖片。`)) return;
+            } else {
+                next = await requestShelfName(oldName, '重新命名作品群組', '群組名稱');
+                if (!next || next === oldName || next === '未分組') return;
+            }
+            const order = shelfSeriesOrder.get(author);
+            if (order?.includes(oldName)) {
+                const updatedOrder = remove || order.includes(next)
+                    ? order.filter(name => name !== oldName)
+                    : order.map(name => name === oldName ? next : name);
+                shelfSeriesOrder.set(author, updatedOrder);
+                saveShelfSeriesOrder();
+            }
+            const groups = new Set(savedSeriesGroups[author] || []);
+            groups.delete(oldName);
+            if (!remove) groups.add(next);
+            savedSeriesGroups[author] = [...groups];
+            localStorage.setItem('manga_series_groups', JSON.stringify(savedSeriesGroups));
+            const affected = shelfMetaCache.filter(m => (m.author || '未知作者') === author && (m.series || '未分組') === oldName);
+            affected.forEach(m => {
+                m.series = next;
+                if (sessionBooks.has(m.id)) sessionBooks.get(m.id).meta.series = next;
+            });
+            if (currentMangaMeta && (currentMangaMeta.author || '未知作者') === author && currentMangaMeta.series === oldName) currentMangaMeta.series = next;
+            if (db && affected.some(m => !sessionBooks.has(m.id))) {
+                await new Promise(resolve => {
+                    const tx = db.transaction('manga_meta','readwrite');
+                    const store = tx.objectStore('manga_meta');
+                    affected.filter(m => !sessionBooks.has(m.id)).forEach(m => {
+                        const req = store.get(m.id);
+                        req.onsuccess = () => { if (req.result) store.put({...req.result,series:next}); };
+                    });
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => { logDebug('群組更新失敗: '+tx.error,'error'); resolve(); };
+                });
+            }
+            renderBookshelf();
+            refreshNextEpisode();
+        }
+        async function renameAuthorGroup(oldName) {
+            const next = await requestShelfName(oldName, '重新命名作者', '作者名稱');
+            if (!next || next === oldName) return;
+            if (next.length > 100) { alert('作者名稱不可超過 100 字'); return; }
+            const affected = shelfMetaCache.filter(m => (m.author || '未知作者') === oldName);
+            affected.forEach(m => {
+                m.author = next;
+                if (sessionBooks.has(m.id)) sessionBooks.get(m.id).meta.author = next;
+            });
+            if (currentMangaMeta?.author === oldName) {
+                currentMangaMeta.author = next;
+                mangaTitleEl.textContent = `${currentMangaMeta.title} [${next}]`;
+            }
+            const groups = new Set([...(savedSeriesGroups[next] || []), ...(savedSeriesGroups[oldName] || [])]);
+            if (groups.size) savedSeriesGroups[next] = [...groups];
+            if (shelfSeriesOrder.has(oldName)) {
+                const names = [...(shelfSeriesOrder.get(next) || []), ...shelfSeriesOrder.get(oldName)];
+                shelfSeriesOrder.set(next, [...new Set(names)]);
+                shelfSeriesOrder.delete(oldName);
+                saveShelfSeriesOrder();
+            }
+            delete savedSeriesGroups[oldName];
+            localStorage.setItem('manga_series_groups',JSON.stringify(savedSeriesGroups));
+            if (!customAuthors.includes(next)) customAuthors.push(next);
+            customAuthors = customAuthors.filter(a => a !== oldName || a === '未知作者');
+            saveCustomAuthors();
+            if (activeShelfAuthor === oldName) activeShelfAuthor = next;
+            if (collapsedAuthors.delete(oldName)) collapsedAuthors.add(next);
+            localStorage.setItem('manga_collapsed_authors', JSON.stringify([...collapsedAuthors]));
+            for (const group of groups) {
+                const oldKey = seriesKey(oldName,group);
+                if (collapsedSeries.delete(oldKey)) collapsedSeries.add(seriesKey(next,group));
+            }
+            localStorage.setItem('manga_collapsed_series',JSON.stringify([...collapsedSeries]));
+            if (db && affected.some(m => !sessionBooks.has(m.id))) {
+                await new Promise(resolve => {
+                    const tx = db.transaction('manga_meta','readwrite');
+                    const store = tx.objectStore('manga_meta');
+                    affected.filter(m => !sessionBooks.has(m.id)).forEach(m => {
+                        const req = store.get(m.id);
+                        req.onsuccess = () => { if (req.result) store.put({...req.result,author:next}); };
+                    });
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => { logDebug('作者改名失敗: '+tx.error,'error'); resolve(); };
+                });
+            }
+            renderBookshelf();
+            refreshNextEpisode();
+        }
+        let activeCardMenu = null;
+        let editingMangaId = null;
+        function refillDatalist(id, values) {
+            const list = document.getElementById(id);
+            list.replaceChildren();
+            [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b,'zh-TW')).forEach(value => {
+                const option = document.createElement('option');
+                option.value = value;
+                list.appendChild(option);
+            });
+        }
+        function refreshSeriesSuggestions() {
+            const author = document.getElementById('editBookAuthor').value.trim();
+            const groups = [
+                '未分組', ...(savedSeriesGroups[author] || []),
+                ...shelfMetaCache.filter(m => (m.author || '未知作者') === author).map(m => m.series || '未分組')
+            ];
+            refillDatalist('editBookSeriesList',groups);
+        }
+        document.getElementById('editBookAuthor').addEventListener('input',refreshSeriesSuggestions);
+        document.getElementById('editBookAuthor').addEventListener('change',refreshSeriesSuggestions);
+        function openEditBook(manga) {
+            closeCardMenu();
+            editingMangaId = manga.id;
+            document.getElementById('editBookTitle').value = manga.title || '';
+            document.getElementById('editBookAuthor').value = manga.author || '未知作者';
+            document.getElementById('editBookSeries').value = manga.series === '未分組' ? '' : manga.series || '';
+            document.getElementById('editBookEpisode').value = manga.episode ?? '';
+            refillDatalist('editBookAuthorList', [...customAuthors,...shelfMetaCache.map(m => m.author || '未知作者')]);
+            refreshSeriesSuggestions();
+            const category = document.getElementById('editBookCategory');
+            category.replaceChildren();
+            for (const name of new Set([...customTags,manga.category || '未分類'])) {
+                const option = document.createElement('option'); option.value = name; option.textContent = name;
+                category.appendChild(option);
+            }
+            category.value = manga.category || '未分類';
+            document.getElementById('editBookError').textContent = '';
+            document.getElementById('editBookSave').disabled = false;
+            document.getElementById('editBookModal').style.display = 'flex';
+            document.getElementById('editBookTitle').focus();
+        }
+        function closeEditBook() {
+            document.getElementById('editBookModal').style.display = 'none';
+            editingMangaId = null;
+        }
+        document.getElementById('editBookForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const id = editingMangaId;
+            const title = document.getElementById('editBookTitle').value.trim();
+            const author = document.getElementById('editBookAuthor').value.trim();
+            const series = document.getElementById('editBookSeries').value.trim() || '未分組';
+            const rawEpisode = document.getElementById('editBookEpisode').value.trim();
+            const category = document.getElementById('editBookCategory').value;
+            const error = document.getElementById('editBookError');
+            if (!id || !title || !author) { error.textContent = '漫畫名稱及作者不可為空白'; return; }
+            if (title.length > 200 || author.length > 100 || series.length > 100) { error.textContent = '名稱超出字數限制'; return; }
+            if (rawEpisode && (!Number.isFinite(Number(rawEpisode)) || Number(rawEpisode) < 0)) { error.textContent = '集數必須是非負數'; return; }
+            if (!db && !sessionBooks.has(id)) { error.textContent = '資料庫尚未就緒'; return; }
+            const changes = {title,author,series,episode:rawEpisode === '' ? null : Number(rawEpisode),category};
+            const button = document.getElementById('editBookSave');
+            button.disabled = true;
+            const finish = () => {
+                const cached = shelfMetaCache.find(m => m.id === id);
+                if (cached) Object.assign(cached,changes);
+                if (sessionBooks.has(id)) Object.assign(sessionBooks.get(id).meta,changes);
+                if (currentMangaMeta?.id === id) {
+                    Object.assign(currentMangaMeta,changes);
+                    mangaTitleEl.textContent = `${title} [${author}]`;
+                }
+                if (!customAuthors.includes(author)) { customAuthors.push(author); saveCustomAuthors(); }
+                closeEditBook();
+                renderBookshelf();
+                refreshNextEpisode();
+            };
+            if (sessionBooks.has(id)) { finish(); return; }
+            const tx = db.transaction('manga_meta','readwrite');
+            const store = tx.objectStore('manga_meta');
+            const req = store.get(id);
+            req.onsuccess = () => { if (req.result) store.put({...req.result,...changes}); else tx.abort(); };
+            tx.oncomplete = finish;
+            tx.onabort = tx.onerror = () => { error.textContent = '儲存失敗，請稍後重試'; button.disabled = false; };
+        });
+
+        function closeCardMenu() {
+            activeCardMenu?.remove();
+            activeCardMenu = null;
+        }
+        document.addEventListener('pointerdown', e => {
+            if (activeCardMenu && !activeCardMenu.contains(e.target) && !e.target.closest('.card-more')) closeCardMenu();
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                closeCardMenu();
+                if (editingMangaId) closeEditBook();
+            }
+        });
+        window.addEventListener('resize', closeCardMenu);
+        document.getElementById('bookshelfGrid').addEventListener('scroll', closeCardMenu, {passive:true});
+
+        function openCardMenu(manga, x, y) {
+            closeCardMenu();
+            const menu = document.createElement('div');
+            menu.className = 'card-context-menu';
+            menu.setAttribute('role', 'menu');
+            const heading = document.createElement('strong');
+            heading.textContent = manga.title;
+            heading.style.cssText = 'font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+            menu.appendChild(heading);
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'btn';
+            edit.textContent = '✏️ 編輯漫畫資訊';
+            edit.addEventListener('click', () => openEditBook(manga));
+            menu.appendChild(edit);
+            if (manga.source === 'folder') {
+                const relink = document.createElement('button');
+                relink.type = 'button';
+                relink.className = 'btn btn-secondary';
+                relink.textContent = '🔗 重新連結資料夾';
+                relink.addEventListener('click', () => { closeCardMenu(); reconnectFolder(manga.id); });
+                menu.appendChild(relink);
+            }
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn btn-danger';
+            remove.textContent = '刪除漫畫';
+            remove.addEventListener('click', e => {
+                closeCardMenu();
+                deleteManga(manga.id, manga.title, e);
+            });
+            menu.appendChild(remove);
+            document.body.appendChild(menu);
+            activeCardMenu = menu;
+            const rect = menu.getBoundingClientRect();
+            menu.style.left = `${Math.max(12, Math.min(x, window.innerWidth - rect.width - 12))}px`;
+            menu.style.top = `${Math.max(12, Math.min(y, window.innerHeight - rect.height - 12))}px`;
+        }
+
+        let customTags = ['未分類', '韓漫', '日漫', '連載中', '已完結', '最愛'];
+        let customAuthors = ['未知作者', '尾田榮一郎', '芥見下々', '藤本樹'];
+
+        const savedTags = localStorage.getItem('manga_custom_tags');
+        if (savedTags) { try { customTags = JSON.parse(savedTags); } catch(e){} }
+
+        const savedAuthors = localStorage.getItem('manga_custom_authors');
+        if (savedAuthors) { try { customAuthors = JSON.parse(savedAuthors); } catch(e){} }
+
+        function saveCustomTags() { localStorage.setItem('manga_custom_tags', JSON.stringify(customTags)); }
+        function saveCustomAuthors() { localStorage.setItem('manga_custom_authors', JSON.stringify(customAuthors)); }
+
+        function releasePageImage(img) {
+            if (img.dataset.objectUrl) {
+                img.removeAttribute('src');
+                URL.revokeObjectURL(img.dataset.objectUrl);
+                delete img.dataset.objectUrl;
+            }
+        }
+
+        function revokeActiveBlobURLs() {
+            pageObserver?.disconnect();
+            progressObserver?.disconnect();
+            pageObserver = progressObserver = null;
+            webtoonContainer.querySelectorAll('.webtoon-page').forEach(releasePageImage);
+            pagedImage.removeAttribute('src');
+            if (pagedObjectURL) URL.revokeObjectURL(pagedObjectURL);
+            pagedObjectURL = null;
+        }
+
+        function revokeShelfCoverURLs() {
+            shelfCoverObjectURLs.forEach(url => URL.revokeObjectURL(url));
+            shelfCoverObjectURLs = [];
+        }
+
+        // 沿用既有資料庫名稱，僅升級 schema version；舊書在背景逐本補建封面。
+        logDebug("初始化 IndexedDB schema v3...");
+        const request = indexedDB.open("MangaReaderDB_v2", 3);
+        request.onerror = (e) => logDebug("IndexedDB 開啟失敗: " + e.target.error, 'error');
+        request.onsuccess = (e) => { 
+            db = e.target.result; 
+            logDebug("IndexedDB 開啟成功！");
+            refreshStorageStatus();
+        };
+        request.onupgradeneeded = (e) => {
+            const database = e.target.result;
+            if (!database.objectStoreNames.contains("manga_meta")) {
+                database.createObjectStore("manga_meta", { keyPath: "id" });
+            }
+            if (!database.objectStoreNames.contains("manga_pages")) {
+                database.createObjectStore("manga_pages", { keyPath: "id" });
+            }
+            if (!database.objectStoreNames.contains('manga_folders')) {
+                database.createObjectStore('manga_folders', {keyPath:'id'});
+            }
+        };
+        request.onblocked = () => alert('資料庫升級受阻，請關閉其他開啟此漫畫瀏覽器的分頁後重新整理。');
+
+        async function refreshStorageStatus() {
+            const el = document.getElementById('storageStatus');
+            if (!navigator.storage?.estimate) { el.textContent = '儲存空間：此瀏覽器不支援查詢'; return; }
+            try {
+                const persisted = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+                const estimate = await navigator.storage.estimate();
+                const mb = n => ((n || 0) / 1048576).toFixed(1);
+                const percentage = estimate.quota ? Math.min(100, (estimate.usage || 0) / estimate.quota * 100) : 0;
+                el.textContent = `已使用 ${mb(estimate.usage)} MB / 配額 ${mb(estimate.quota)} MB（${percentage.toFixed(1)}%）；估計剩餘 ${mb(Math.max(0, (estimate.quota || 0) - (estimate.usage || 0)))} MB；持久化：${persisted ? '是' : '未保證'}`;
+                const meter = document.getElementById('storageMeter');
+                meter.style.width = `${percentage}%`;
+                meter.style.background = percentage >= 90 ? '#e53935' : percentage >= 75 ? '#ff9800' : '#4CAF50';
+            } catch (err) { el.textContent = '無法查詢儲存空間'; }
+        }
+        // persist() 只能提出請求，Safari 是否授權由瀏覽器決定。
+        navigator.storage?.persist?.().then(refreshStorageStatus).catch(() => {});
+
+        function mimeForName(name) {
+            const ext = name.split('.').pop().toLowerCase();
+            return ({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif'})[ext] || 'application/octet-stream';
+        }
+
+        const isMangaImage = name => /\.(jpe?g|png|webp|gif)$/i.test(name);
+        const comparePageNames = (a, b) => a.localeCompare(b, undefined, {numeric:true, sensitivity:'base'});
+        function inferSeriesName(folderName) {
+            return folderName.replace(/(?:[\s_\-]*第\s*\d+(?:\.\d+)?\s*[集卷話]|[\s_\-]*(?:EP|Episode|Vol|Volume)\.?\s*\d+(?:\.\d+)?|[\s_\-]+\d+(?:\.\d+)?(?:\s*[-~～]\s*\d+(?:\.\d+)?)?)\s*$/i,'').trim() || folderName;
+        }
+
+        async function scanLinkedDirectory(handle) {
+            const entries = [];
+            for await (const [name, item] of handle.entries()) {
+                if (item.kind === 'file' && isMangaImage(name)) entries.push({name, item});
+            }
+            entries.sort((a, b) => comparePageNames(a.name, b.name));
+            const files = [];
+            for (const entry of entries) files.push(await entry.item.getFile());
+            return files;
+        }
+
+        async function linkLocalFolder() {
+            if (typeof window.showDirectoryPicker !== 'function' || !window.isSecureContext) {
+                alert('Brave 目前無法使用直接連結。請檢查 brave://flags/#file-system-access-api，並以安全來源開啟頁面；或使用「暫時開啟資料夾」。');
+                return;
+            }
+            let handle;
+            try { handle = await window.showDirectoryPicker({mode:'read'}); }
+            catch (err) { if (err.name !== 'AbortError') alert('無法選取資料夾：' + err.message); return; }
+            closeModal('importModal');
+            showLoading('正在建立本機資料夾索引（不複製圖片）...');
+            try {
+                if (!db) throw new Error('資料庫尚未就緒');
+                const files = await scanLinkedDirectory(handle);
+                if (!files.length) throw new Error('資料夾根目錄沒有支援的圖片，請選擇含有漫畫頁面的資料夾');
+                const id = 'linked_' + (crypto.randomUUID?.() || Date.now().toString(36));
+                const cover = await makeCoverThumb(files[0]).catch(() => null);
+                const meta = {id, title:handle.name, folderName:handle.name, author:'未知作者', category:'未分類', source:'folder', totalPages:files.length, cover, updatedAt:new Date().toLocaleString()};
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(['manga_meta','manga_folders'], 'readwrite');
+                    tx.objectStore('manga_meta').put(meta);
+                    tx.objectStore('manga_folders').put({id, handle});
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => reject(tx.error);
+                    tx.onabort = () => reject(tx.error);
+                });
+                currentMangaMeta = meta;
+                currentMangaPages = {id, pages:files};
+                currentIndex = 0;
+                ++readingGeneration;
+                mangaTitleEl.textContent = `${meta.title} [${meta.author}]`;
+                render();
+                logDebug(`已連結 ${handle.name}：${files.length} 頁（無圖片複製）`);
+            } catch (err) {
+                logDebug('連結資料夾失敗: ' + err, 'error');
+                alert('連結失敗：' + err.message);
+            } finally { hideLoading(); }
+        }
+
+        async function linkAuthorLibrary() {
+            if (typeof window.showDirectoryPicker !== 'function' || !window.isSecureContext) {
+                alert('目前 Brave 尚未提供資料夾連結功能，請啟用 File System Access API；也可使用暫時開啟資料夾。');
+                return;
+            }
+            let authorHandle;
+            try { authorHandle = await window.showDirectoryPicker({mode:'read'}); }
+            catch (err) { if (err.name !== 'AbortError') alert(err.message); return; }
+            closeModal('importModal');
+            showLoading('掃描作者漫畫庫中...');
+            let added = 0, skipped = 0;
+            try {
+                if (!db) throw new Error('資料庫尚未就緒');
+                const author = authorHandle.name;
+                const old = await new Promise((resolve,reject) => {
+                    const req = db.transaction('manga_meta').objectStore('manga_meta').getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => reject(req.error);
+                });
+                const existing = new Set(old.map(m => m.folderPath).filter(Boolean));
+                const seriesDirs = [];
+                for await (const [name, item] of authorHandle.entries()) {
+                    if (item.kind === 'directory' && !name.startsWith('.')) seriesDirs.push({name,handle:item});
+                }
+                seriesDirs.sort((a,b) => comparePageNames(a.name,b.name));
+                if (!seriesDirs.length) throw new Error('作者資料夾內沒有作品子資料夾');
+                if (!customAuthors.includes(author)) { customAuthors.push(author); saveCustomAuthors(); }
+                for (const series of seriesDirs) {
+                    const episodeDirs = [];
+                    for await (const [name,item] of series.handle.entries()) {
+                        if (item.kind === 'directory' && !name.startsWith('.')) episodeDirs.push({name,handle:item});
+                    }
+                    episodeDirs.sort((a,b) => comparePageNames(a.name,b.name));
+                    // 若作品目錄直接放圖片，也當成單冊。
+                    const directVolumes = !episodeDirs.length;
+                    if (directVolumes) episodeDirs.push({name:series.name,handle:series.handle});
+                    const seriesName = directVolumes ? inferSeriesName(series.name) : series.name;
+                    const names = new Set(savedSeriesGroups[author] || []);
+                    names.add(seriesName);
+                    savedSeriesGroups[author] = [...names];
+                    for (const episode of episodeDirs) {
+                        const folderPath = JSON.stringify([author,seriesName,episode.name]);
+                        if (existing.has(folderPath)) { skipped++; continue; }
+                        const files = await scanLinkedDirectory(episode.handle);
+                        if (!files.length) { skipped++; continue; }
+                        document.getElementById('loading-detail').textContent = `${author}／${seriesName}／${episode.name}`;
+                        const id = 'linked_' + (crypto.randomUUID?.() || Date.now().toString(36) + '_' + added);
+                        const cover = await makeCoverThumb(files[0]).catch(() => null);
+                        const meta = {
+                            id, title:episode.name, author, series:seriesName,
+                            episode:episodeNumber({title:episode.name}), folderName:episode.handle.name,
+                            folderPath, category:'未分類', source:'folder', totalPages:files.length,
+                            cover, updatedAt:new Date().toLocaleString()
+                        };
+                        await new Promise((resolve,reject) => {
+                            const tx = db.transaction(['manga_meta','manga_folders'],'readwrite');
+                            tx.objectStore('manga_meta').put(meta);
+                            tx.objectStore('manga_folders').put({id,handle:episode.handle});
+                            tx.oncomplete = resolve;
+                            tx.onerror = () => reject(tx.error);
+                            tx.onabort = () => reject(tx.error);
+                        });
+                        existing.add(folderPath);
+                        added++;
+                        await new Promise(resolve => setTimeout(resolve,0));
+                    }
+                }
+                localStorage.setItem('manga_series_groups',JSON.stringify(savedSeriesGroups));
+                shelfMetaCache = [];
+                alert(`作者「${author}」索引完成：新增 ${added} 集，略過 ${skipped} 個既有或空白目錄。\n原始圖片仍保留在 Mac 資料夾。`);
+                openBookshelf();
+            } catch (err) {
+                logDebug('作者漫畫庫掃描失敗: '+err, 'error');
+                alert(`掃描中斷：${err.message}\n已建立 ${added} 集的索引會保留，可再次掃描補齊。`);
+            } finally { hideLoading(); }
+        }
+
+        async function openLinkedBook(meta, handle, generation) {
+            if (!handle) { hideLoading(); alert('找不到資料夾參照，請重新連結該資料夾。'); return; }
+            try {
+                const permission = await handle.queryPermission({mode:'read'});
+                if (permission !== 'granted' && await handle.requestPermission({mode:'read'}) !== 'granted') {
+                    throw new Error('尚未授權讀取資料夾。請從書卡選單「重新連結資料夾」。');
+                }
+                const files = await scanLinkedDirectory(handle);
+                if (!files.length) throw new Error('資料夾中沒有可讀取的圖片');
+                if (generation !== readingGeneration) return;
+                currentMangaMeta = meta;
+                currentMangaPages = {id:meta.id, pages:files};
+                currentIndex = 0;
+                mangaTitleEl.textContent = `${meta.title} [${meta.author}]`;
+                render();
+            } catch (err) {
+                logDebug('讀取連結資料夾失敗: ' + err.message, 'warn');
+                alert(err.message + '\n可從右鍵選單重新連結。');
+            } finally { if (generation === readingGeneration) hideLoading(); }
+        }
+
+        async function reconnectFolder(id) {
+            if (typeof showDirectoryPicker !== 'function') { alert('Brave 尚未啟用 File System Access API。'); return; }
+            let handle;
+            try { handle = await showDirectoryPicker({mode:'read'}); }
+            catch (err) { if (err.name !== 'AbortError') alert(err.message); return; }
+            const meta = shelfMetaCache.find(m => m.id === id);
+            if (!meta || meta.source !== 'folder') return;
+            if (handle.name !== meta.folderName && meta.folderName && !confirm(`選取的資料夾為「${handle.name}」，與原本「${meta.folderName}」不同，確定重新連結？`)) return;
+            try {
+                const tx = db.transaction('manga_folders','readwrite');
+                tx.objectStore('manga_folders').put({id,handle});
+                tx.oncomplete = () => loadMangaFromDB(id);
+                tx.onerror = () => alert('儲存資料夾參照失敗');
+            } catch (err) { alert('重新連結失敗：' + err.message); }
+        }
+
+        async function imageDimensions(blob) {
+            if (typeof createImageBitmap === 'function') {
+                const bmp = await createImageBitmap(blob);
+                const result = {width:bmp.width, height:bmp.height};
+                bmp.close();
+                return result;
+            }
+            const url = URL.createObjectURL(blob);
+            try {
+                const img = new Image();
+                await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+                return {width:img.naturalWidth, height:img.naturalHeight};
+            } finally { URL.revokeObjectURL(url); }
+        }
+
+        async function makeCoverThumb(blob, maxW = 320) {
+            if (!blob) return null;
+            const url = URL.createObjectURL(blob);
+            let bitmap = null;
+            try {
+                let width, height, source;
+                if (typeof createImageBitmap === 'function') {
+                    bitmap = await createImageBitmap(blob);
+                    width = bitmap.width; height = bitmap.height; source = bitmap;
+                } else {
+                    const img = new Image();
+                    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+                    width = img.naturalWidth; height = img.naturalHeight; source = img;
+                }
+                const scale = Math.min(1, maxW / width);
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(width * scale));
+                canvas.height = Math.max(1, Math.round(height * scale));
+                canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+                return await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .75));
+            } finally { bitmap?.close(); URL.revokeObjectURL(url); }
+        }
+
+        const topBar = document.getElementById('topBar');
+        const dropZone = document.getElementById('drop-zone');
+        const welcomeScreen = document.getElementById('welcomeScreen');
+        const webtoonContainer = document.getElementById('webtoon-container');
+        const pagedContainer = document.getElementById('paged-container');
+        const pagedImage = document.getElementById('pagedImage');
+        const floatingPanel = document.getElementById('floatingPanel');
+        const pageIndicator = document.getElementById('pageIndicator');
+        const mangaTitleEl = document.getElementById('mangaTitle');
+
+        const modeSelect = document.getElementById('modeSelect');
+        const widthSelect = document.getElementById('widthSelect');
+        const gapSelect = document.getElementById('gapSelect');
+        const pageRange = document.getElementById('pageRange');
+        const nextEpisodeButton = document.getElementById('nextEpisodeButton');
+        let nextEpisodeId = null;
+        function updateNextEpisodeButton(isAtEnd) {
+            nextEpisodeButton.hidden = !isAtEnd || !nextEpisodeId;
+            if (!nextEpisodeButton.hidden) {
+                const m = shelfMetaCache.find(x => x.id === nextEpisodeId);
+                nextEpisodeButton.textContent = `下一集：${m?.title || '繼續閱讀'} →`;
+                nextEpisodeButton.title = m?.title || '開啟下一集';
+            }
+        }
+        async function refreshNextEpisode() {
+            nextEpisodeId = null;
+            const m = currentMangaMeta;
+            if (!m?.series || m.series === '未分組') { updateNextEpisodeButton(false); return; }
+            if (!shelfMetaCache.length && db) {
+                try {
+                    const records = await new Promise((resolve,reject) => {
+                        const req = db.transaction('manga_meta').objectStore('manga_meta').getAll();
+                        req.onsuccess = () => resolve(req.result || []);
+                        req.onerror = () => reject(req.error);
+                    });
+                    shelfMetaCache = [...records, ...[...sessionBooks.values()].map(x => x.meta)];
+                } catch (err) { logDebug('查詢下一集失敗: '+err,'warn'); }
+            }
+            if (currentMangaMeta?.id !== m.id) return;
+            const books = shelfMetaCache.filter(x => (x.author || '未知作者') === (m.author || '未知作者') && x.series === m.series).sort(seriesSort);
+            const idx = books.findIndex(x => x.id === m.id);
+            if (idx >= 0 && idx + 1 < books.length) nextEpisodeId = books[idx+1].id;
+            updateNextEpisodeButton(currentIndex === (currentMangaPages?.pages?.length || 0) - 1);
+        }
+        function openNextEpisode() {
+            if (!nextEpisodeId) return;
+            const target = nextEpisodeId;
+            nextEpisodeId = null;
+            updateNextEpisodeButton(false);
+            loadMangaFromDB(target);
+        }
+        document.getElementById('viewer').addEventListener('click', e => {
+            if (!currentMangaPages || e.target.closest('.page-click-area, button, input, select, a')) return;
+            topBar.classList.toggle('hidden');
+            if (!topBar.classList.contains('hidden')) scheduleToolbarHide();
+        });
+        let touchX = null, touchY = null;
+        pagedContainer.addEventListener('touchstart', e => {
+            if (e.touches.length === 1) { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }
+        }, {passive:true});
+        pagedContainer.addEventListener('touchend', e => {
+            if (touchX === null || !e.changedTouches.length) return;
+            const dx = e.changedTouches[0].clientX - touchX;
+            const dy = e.changedTouches[0].clientY - touchY;
+            touchX = touchY = null;
+            if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                e.preventDefault();
+                (dx < 0 ? nextPage : prevPage)();
+            }
+        }, {passive:false});
+
+        let hideTimeout;
+        function scheduleToolbarHide(delay = 1600) {
+            clearTimeout(hideTimeout);
+            if (!currentMangaPages || modeSelect.value !== 'paged') return;
+            hideTimeout = setTimeout(() => {
+                if (![...document.querySelectorAll('.modal')].some(el => el.style.display === 'flex')) {
+                    topBar.classList.add('hidden');
+                }
+            }, delay);
+        }
+        topBar.addEventListener('pointerenter', () => clearTimeout(hideTimeout));
+        topBar.addEventListener('pointerleave', () => scheduleToolbarHide());
+        window.addEventListener('mousemove', (e) => {
+            if (modeSelect.value === 'paged') {
+                if (e.clientY < 65) {
+                    topBar.classList.remove('hidden');
+                    scheduleToolbarHide();
+                }
+                return;
+            }
+            if (e.clientY < 70 || window.scrollY < 20) {
+                topBar.classList.remove('hidden');
+                clearTimeout(hideTimeout);
+            } else {
+                if (welcomeScreen.style.display === 'none') {
+                    hideTimeout = setTimeout(() => {
+                        topBar.classList.add('hidden');
+                    }, 2000);
+                }
+            }
+        });
+
+        function scrollToTop() {
+            if (modeSelect.value === 'paged' && currentMangaPages?.pages?.length) {
+                currentIndex = 0;
+                updatePagedView();
+                return;
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function initListeners() {
+            document.querySelectorAll('#folderInput, .folderTrigger').forEach(input => {
+                input.addEventListener('change', (e) => {
+                    if (e.target.files.length > 0) handleFiles(e.target.files);
+                });
+            });
+            document.querySelectorAll('.zipTrigger').forEach(input => {
+                input.addEventListener('change', (e) => {
+                    if (e.target.files[0]) handleZipFile(e.target.files[0]);
+                    e.target.value = '';
+                });
+            });
+            document.querySelectorAll('.imagesTrigger').forEach(input => {
+                input.addEventListener('change', e => {
+                    if (e.target.files.length) handleFiles(e.target.files);
+                    e.target.value = '';
+                });
+            });
+            document.getElementById('sessionFolderInput').addEventListener('change', async e => {
+                const files = Array.from(e.target.files).filter(f => isMangaImage(f.name)).sort((a,b) => comparePageNames(a.name,b.name));
+                e.target.value = '';
+                if (!files.length) { alert('資料夾中沒有圖片'); return; }
+                closeModal('importModal');
+                showLoading('正在開啟本機圖片（不複製）...');
+                try {
+                    const id = 'session_' + (crypto.randomUUID?.() || Date.now().toString(36));
+                    const title = files[0].webkitRelativePath?.split('/')[0] || '暫時開啟的漫畫';
+                    const cover = await makeCoverThumb(files[0]).catch(() => null);
+                    const meta = {id,title,author:'未知作者',category:'未分類',source:'session',totalPages:files.length,cover};
+                    sessionBooks.set(id,{meta,pages:files});
+                    currentMangaMeta = meta;
+                    currentMangaPages = {id,pages:files};
+                    currentIndex = 0;
+                    ++readingGeneration;
+                    mangaTitleEl.textContent = `${title} [${meta.author}]`;
+                    render();
+                } catch (err) { alert('讀取資料夾失敗：' + err.message); }
+                finally { hideLoading(); }
+            });
+        }
+        initListeners();
+
+        window.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.display = 'flex'; });
+        dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.style.display = 'none'; });
+        dropZone.addEventListener('drop', async (e) => {
+            e.preventDefault(); dropZone.style.display = 'none';
+            const items = e.dataTransfer.items;
+            if (!items) return;
+
+            const files = [];
+            showLoading("正在掃描拖曳檔案...");
+            for (let i = 0; i < items.length; i++) {
+                const item = items[i].webkitGetAsEntry();
+                if (item) await traverseFileTree(item, files);
+            }
+            hideLoading();
+
+            if (files.length === 1 && (files[0].name.endsWith('.zip') || files[0].name.endsWith('.cbz'))) {
+                handleZipFile(files[0]);
+            } else {
+                handleFiles(files);
+            }
+        });
+
+        async function traverseFileTree(item, fileList) {
+            return new Promise((resolve) => {
+                if (item.isFile) {
+                    item.file(file => {
+                        if (file.type.startsWith('image/') || file.name.match(/\.(jpg|jpeg|png|webp|gif)$/i)) fileList.push(file);
+                        resolve();
+                    });
+                } else if (item.isDirectory) {
+                    const dirReader = item.createReader();
+                    dirReader.readEntries(async (entries) => {
+                        for (let entry of entries) await traverseFileTree(entry, fileList);
+                        resolve();
+                    });
+                }
+            });
+        }
+
+        async function handleFiles(files) {
+            const fileArray = Array.from(files).filter(f => f.type.startsWith('image/') || f.name.match(/\.(jpg|jpeg|png|webp|gif)$/i));
+            if (fileArray.length === 0) { alert("未找到圖片！"); hideLoading(); return; }
+
+            fileArray.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+            const title = fileArray[0].webkitRelativePath ? fileArray[0].webkitRelativePath.split('/')[0] : "本地漫畫_" + Date.now();
+
+            showLoading("正在將圖片存入書櫃快取...");
+            const pageBlobs = [];
+            for (let i = 0; i < fileArray.length; i++) {
+                document.getElementById('loading-detail').textContent = `處理中 (${i + 1}/${fileArray.length})`;
+                pageBlobs.push(fileArray[i]);
+            }
+
+            try { await saveMangaToDB(title, pageBlobs); }
+            catch (err) { logDebug('圖片匯入失敗: ' + err, 'error'); alert('圖片匯入失敗，請確認儲存空間與圖片格式。'); }
+            finally { hideLoading(); }
+        }
+
+        async function handleZipFile(file) {
+            const MAX_ZIP_SIZE = 250 * 1024 * 1024;
+            if (file.size > MAX_ZIP_SIZE && !confirm('此壓縮檔超過 250 MB，手機可能因記憶體不足而關閉分頁。仍要嘗試匯入？')) return;
+            if (typeof JSZip === 'undefined') { alert('ZIP 解壓縮元件尚未載入，請檢查網路連線。'); return; }
+            showLoading("正在解壓縮並存入書櫃...");
+            try {
+                const zip = new JSZip();
+                const zipData = await zip.loadAsync(file);
+                const imageEntries = [];
+                zipData.forEach((relativePath, zipEntry) => {
+                    if (!zipEntry.dir && relativePath.match(/\.(jpg|jpeg|png|webp|gif)$/i)) {
+                        imageEntries.push(zipEntry);
+                    }
+                });
+
+                imageEntries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+                const pageBlobs = [];
+                for (let i = 0; i < imageEntries.length; i++) {
+                    document.getElementById('loading-detail').textContent = `解壓中 (${i + 1}/${imageEntries.length})`;
+                    const blob = await imageEntries[i].async("blob");
+                    pageBlobs.push(new Blob([blob], {type: mimeForName(imageEntries[i].name)}));
+                }
+
+                const title = file.name.replace(/\.[^/.]+$/, "");
+                await saveMangaToDB(title, pageBlobs);
+            } catch (err) {
+                logDebug("ZIP 讀取失敗: " + err.message, 'error');
+                alert('ZIP 匯入失敗，請檢查格式、記憶體或儲存空間。');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        async function saveMangaToDB(title, blobs) {
+            if (!db) throw new Error('資料庫尚未初始化');
+            const cover = await makeCoverThumb(blobs[0]).catch(err => { logDebug('封面縮圖失敗: ' + err, 'warn'); return null; });
+            const dimensions = [];
+            for (let i = 0; i < blobs.length; i++) {
+                try { dimensions.push(await imageDimensions(blobs[i])); }
+                catch (err) { dimensions.push(null); }
+                if (i % 10 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+            }
+            return new Promise((resolve, reject) => {
+                const id = 'manga_' + btoa(unescape(encodeURIComponent(title))).replace(/=/g, '');
+                logDebug(`寫入漫畫 ID: ${id}, 標題: ${title}, 頁數: ${blobs.length}`);
+
+                const metaObj = {
+                    id: id,
+                    title: title,
+                    author: '未知作者',
+                    category: '未分類',
+                    totalPages: blobs.length,
+                    cover,
+                    dimensions,
+                    updatedAt: new Date().toLocaleString()
+                };
+
+                const pagesObj = { id: id, pages: blobs };
+
+                const tx = db.transaction(["manga_meta", "manga_pages"], "readwrite");
+                tx.objectStore("manga_meta").put(metaObj);
+                tx.objectStore("manga_pages").put(pagesObj);
+
+                tx.oncomplete = () => {
+                    logDebug("成功分離寫入 Meta 與 Pages！");
+                    shelfMetaCache = [];
+                    loadMangaFromDB(id);
+                    refreshStorageStatus();
+                    resolve();
+                };
+                tx.onerror = (err) => {
+                    logDebug("寫入資料庫失敗: " + err.target.error, 'error');
+                    alert("儲存失敗，可能超出容量限制！");
+                    reject(err);
+                };
+            });
+        }
+
+        // 將瀏覽器收藏實體化，供 macOS App 直接掃描作者／作品／集數的圖片目錄。
+        const safeExportName = (value, fallback) => {
+            const normalized = String(value || '').normalize('NFC')
+                .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+                .replace(/^\.+|[.\s]+$/g, '').trim().slice(0, 100);
+            return normalized && normalized !== '..' ? normalized : fallback;
+        };
+        const imageExtensionForBlob = blob => ({
+            'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/gif':'.gif'
+        })[(blob.type || '').toLowerCase()] || '.jpg';
+
+        async function readExportRecord(storeName, id) {
+            if (!db) return null;
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, 'readonly');
+                const req = tx.objectStore(storeName).get(id);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => reject(req.error || new Error(`無法讀取 ${storeName}`));
+            });
+        }
+
+        async function getExportPages(meta) {
+            if (sessionBooks.has(meta.id)) return sessionBooks.get(meta.id).pages;
+            if (meta.source === 'folder') {
+                const item = await readExportRecord('manga_folders', meta.id);
+                const handle = item?.handle;
+                if (!handle) throw new Error('找不到原始資料夾連結，請先重新連結');
+                const permission = await handle.queryPermission({mode:'read'});
+                if (permission !== 'granted' && await handle.requestPermission({mode:'read'}) !== 'granted') {
+                    throw new Error('尚未取得原始資料夾讀取權限');
+                }
+                return scanLinkedDirectory(handle);
+            }
+            const record = await readExportRecord('manga_pages', meta.id);
+            if (!record?.pages?.length) throw new Error('IndexedDB 沒有圖片資料');
+            return record.pages;
+        }
+
+        async function writeExportBlob(directory, name, blob) {
+            const file = await directory.getFileHandle(name, {create:true});
+            const writable = await file.createWritable();
+            try {
+                await writable.write(blob);
+                await writable.close();
+            } catch (err) {
+                await writable.abort().catch(() => {});
+                throw err;
+            }
+        }
+
+        window.exportBookshelfFolder = async function() {
+            if (typeof window.showDirectoryPicker !== 'function' || !window.isSecureContext) {
+                alert('目前環境無法直接匯出資料夾。請使用支援 File System Access API 的 Brave／Chromium，並以 HTTPS 或安全來源開啟此工具。');
+                return;
+            }
+            const button = document.getElementById('exportLibraryButton');
+            if (button.disabled) return;
+            // 必須直接由使用者點擊觸發 Picker；不能在讀取 DB 後才開啟。
+            let parent;
+            try { parent = await window.showDirectoryPicker({mode:'readwrite'}); }
+            catch (err) {
+                if (err.name !== 'AbortError') alert('無法選擇匯出位置：' + err.message);
+                return;
+            }
+            button.disabled = true;
+            const status = document.getElementById('exportLibraryStatus');
+            const update = message => { status.textContent = message; document.getElementById('loading-detail').textContent = message; };
+            showLoading('正在準備匯出書櫃…');
+            let exported = 0, exportedPages = 0;
+            const failed = [];
+            try {
+                if (!db && !sessionBooks.size) throw new Error('目前沒有可匯出的書櫃資料');
+                const dbMetas = db ? await new Promise((resolve,reject) => {
+                    const req = db.transaction('manga_meta').objectStore('manga_meta').getAll();
+                    req.onsuccess = () => resolve(req.result || []);
+                    req.onerror = () => reject(req.error);
+                }) : [];
+                const bookMap = new Map(dbMetas.map(meta => [meta.id, meta]));
+                for (const {meta} of sessionBooks.values()) bookMap.set(meta.id, meta);
+                const books = [...bookMap.values()].sort((a,b) => {
+                    const one = `${a.author || ''}/${a.series || ''}/${a.title || ''}`;
+                    const two = `${b.author || ''}/${b.series || ''}/${b.title || ''}`;
+                    return one.localeCompare(two,'zh-TW',{numeric:true});
+                });
+                if (!books.length) throw new Error('書櫃目前沒有漫畫');
+                const stamp = new Date().toISOString().replace(/[:.]/g,'-');
+                const suffix = (crypto.randomUUID?.() || Math.random().toString(36).slice(2)).slice(0,8);
+                const rootName = `漫畫書櫃匯出_${stamp}_${suffix}`;
+                const root = await parent.getDirectoryHandle(rootName,{create:true});
+                const occupied = new Set();
+                const records = [];
+                for (let i = 0; i < books.length; i++) {
+                    const meta = books[i];
+                    update(`匯出 ${i+1}/${books.length}：${meta.title}（已完成 ${exported} 冊）`);
+                    let createdSeriesDir = null;
+                    let createdBookFolderName = null;
+                    try {
+                        const pages = await getExportPages(meta);
+                        if (!pages?.length) throw new Error('找不到圖片');
+                        const author = safeExportName(meta.author,'未知作者');
+                        const series = safeExportName(meta.series,'未分組');
+                        const rawTitle = safeExportName(meta.title,'未命名漫畫');
+                        let folderName = rawTitle;
+                        let index = 2;
+                        while (occupied.has(JSON.stringify([author,series,folderName]))) folderName = `${rawTitle} (${index++})`;
+                        occupied.add(JSON.stringify([author,series,folderName]));
+                        const authorDir = await root.getDirectoryHandle(author,{create:true});
+                        const seriesDir = await authorDir.getDirectoryHandle(series,{create:true});
+                        const bookDir = await seriesDir.getDirectoryHandle(folderName,{create:true});
+                        createdSeriesDir = seriesDir;
+                        createdBookFolderName = folderName;
+                        const usedNames = new Set();
+                        for (let p = 0; p < pages.length; p++) {
+                            const blob = pages[p];
+                            if (!(blob instanceof Blob)) throw new Error(`第 ${p+1} 頁不是可匯出的圖片 Blob`);
+                            const original = typeof blob.name === 'string' ? blob.name : '';
+                            const ext = imageExtensionForBlob(blob);
+                            const rawName = safeExportName(original, `${String(p+1).padStart(5,'0')}${ext}`);
+                            let name = rawName;
+                            let duplicate = 2;
+                            while (usedNames.has(name)) {
+                                const dot = rawName.lastIndexOf('.');
+                                name = dot > 0 ? `${rawName.slice(0,dot)} (${duplicate++})${rawName.slice(dot)}` : `${rawName} (${duplicate++})`;
+                            }
+                            usedNames.add(name);
+                            await writeExportBlob(bookDir,name,blob);
+                            exportedPages++;
+                            if (p % 20 === 0) update(`匯出 ${i+1}/${books.length}：${meta.title}，第 ${p+1}/${pages.length} 頁`);
+                        }
+                        records.push({id:meta.id,author:meta.author || '未知作者',series:meta.series || '未分組',
+                            title:meta.title,episode:meta.episode ?? null,category:meta.category || '未分類',
+                            folder:[author,series,folderName],pageCount:pages.length});
+                        exported++;
+                    } catch (err) {
+                        if (createdSeriesDir && createdBookFolderName) {
+                            // 僅清除本次新建的匯出目錄，避免失敗的半本漫畫被 App 當成完整集數。
+                            try { await createdSeriesDir.removeEntry(createdBookFolderName,{recursive:true}); }
+                            catch (cleanupError) { logDebug('無法清除不完整的匯出集數：'+cleanupError,'warn'); }
+                        }
+                        failed.push({title:meta.title || meta.id, reason:String(err.message || err)});
+                        logDebug(`匯出失敗：${meta.title}：${err.message}`, 'error');
+                    }
+                    await new Promise(resolve => setTimeout(resolve,0));
+                }
+                const manifest = {schemaVersion:1,exportedAt:new Date().toISOString(),complete:failed.length===0,
+                    books:records,customAuthors,customTags,seriesGroups:savedSeriesGroups,failed};
+                await writeExportBlob(root,'library-manifest.json',new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'}));
+                const summary = `匯出目錄：${rootName}\n成功：${exported}/${books.length} 冊、${exportedPages} 頁\n失敗：${failed.length} 冊`;
+                status.textContent = summary + (failed.length ? '\n部分漫畫未匯出；請查看 library-manifest.json 的 failed 欄位。' : '\n已完成，可在 macOS App 選取此資料夾。');
+                alert(status.textContent);
+            } catch (err) {
+                status.textContent = `匯出中斷：${err.message}\n可能有部分檔案已寫入目的地，請檢查後重新匯出。`;
+                logDebug(status.textContent,'error');
+                alert(status.textContent);
+            } finally {
+                hideLoading();
+                button.disabled = false;
+            }
+        };
+
+        function loadMangaFromDB(id) {
+            if (sessionBooks.has(id)) {
+                const item = sessionBooks.get(id);
+                ++readingGeneration;
+                currentMangaMeta = item.meta;
+                currentMangaPages = {id, pages:item.pages};
+                currentIndex = 0;
+                mangaTitleEl.textContent = `${item.meta.title} [${item.meta.author}]`;
+                render();
+                return;
+            }
+            if (!db) return;
+            const generation = ++readingGeneration;
+            showLoading("載入漫畫圖檔中...");
+            const tx = db.transaction(["manga_meta", "manga_pages", "manga_folders"], "readonly");
+            const reqMeta = tx.objectStore("manga_meta").get(id);
+            const reqPages = tx.objectStore("manga_pages").get(id);
+            const reqFolder = tx.objectStore('manga_folders').get(id);
+
+            tx.oncomplete = () => {
+                if (generation !== readingGeneration) return;
+                if (reqMeta.result?.source === 'folder') {
+                    openLinkedBook(reqMeta.result, reqFolder.result?.handle, generation);
+                    return;
+                }
+                hideLoading();
+                currentMangaMeta = reqMeta.result;
+                currentMangaPages = reqPages.result;
+                if (currentMangaMeta && currentMangaPages) {
+                    mangaTitleEl.textContent = `${currentMangaMeta.title} [${currentMangaMeta.author}]`;
+                    currentIndex = 0;
+                    render();
+                }
+                else alert('漫畫資料不完整，無法開啟。');
+            };
+            tx.onerror = () => { if (generation === readingGeneration) { hideLoading(); alert('讀取漫畫失敗'); } };
+        }
+
+        function openBookshelf() {
+            openModal('bookshelfModal');
+            loadBookshelfData();
+        }
+
+        // 舊版資料按需補縮圖，每次只讀取一筆 pages，不做整庫 getAll。
+        function scheduleLegacyCovers(metas) {
+            const missing = metas.filter(m => !m.cover && !m.coverChecked && !pendingLegacyCovers.has(m.id));
+            for (const item of missing) {
+                pendingLegacyCovers.add(item.id);
+                legacyCoverQueue = legacyCoverQueue.then(async () => {
+                    if (!db) return;
+                    const record = await new Promise(resolve => {
+                        const req = db.transaction('manga_pages').objectStore('manga_pages').get(item.id);
+                        req.onsuccess = () => resolve(req.result);
+                        req.onerror = () => resolve(null);
+                    });
+                    let cover = null;
+                    if (record?.pages?.[0]) cover = await makeCoverThumb(record.pages[0]).catch(() => null);
+                    await new Promise(resolve => {
+                        const tx = db.transaction('manga_meta', 'readwrite');
+                        const store = tx.objectStore('manga_meta');
+                        const req = store.get(item.id);
+                        req.onsuccess = () => {
+                            if (req.result) store.put({...req.result, cover, coverChecked: true});
+                        };
+                        tx.oncomplete = resolve;
+                        tx.onerror = resolve;
+                    });
+                    item.cover = cover;
+                    item.coverChecked = true;
+                    if (document.getElementById('bookshelfModal').style.display === 'flex') renderBookshelf();
+                    await new Promise(resolve => setTimeout(resolve, 30));
+                }).catch(err => logDebug('舊封面補建失敗: ' + err, 'warn'))
+                  .finally(() => pendingLegacyCovers.delete(item.id));
+            }
+        }
+
+        // 載入書櫃資料並非同步載入首頁封面
+        function loadBookshelfData() {
+            const grid = document.getElementById('bookshelfGrid');
+            grid.innerHTML = '<p style="color: #888; text-align: center; grid-column: 1 / -1;">載入中...</p>';
+
+            if (!db) return;
+
+            // 書櫃只查 meta；分類點擊時使用快取，不再觸發 IndexedDB。
+            const tx = db.transaction('manga_meta', 'readonly');
+            const reqMeta = tx.objectStore("manga_meta").getAll();
+            reqMeta.onsuccess = e => { shelfMetaCache = [...(e.target.result || []), ...[...sessionBooks.values()].map(x => x.meta)]; };
+            tx.oncomplete = () => {
+                renderBookshelf();
+                scheduleLegacyCovers(shelfMetaCache.filter(m => !m.source));
+            };
+            tx.onerror = () => { grid.textContent = '書櫃讀取失敗'; };
+        }
+
+        function renderBookshelf() {
+            closeCardMenu();
+            const grid = document.getElementById('bookshelfGrid');
+            const catContainer = document.getElementById('filterCategoryContainer');
+            revokeShelfCoverURLs();
+            const mangasMeta = shelfMetaCache;
+                const createFilterSelect = (container, values, active, onChange) => {
+                    container.replaceChildren();
+                    const select = document.createElement('select');
+                    select.setAttribute('aria-label', '依標籤篩選');
+                    for (const value of ['全部', ...new Set(values.filter(Boolean).filter(v => v !== '全部'))]) {
+                        const option = document.createElement('option');
+                        option.value = value;
+                        option.textContent = value;
+                        select.appendChild(option);
+                    }
+                    select.value = active;
+                    select.addEventListener('change', () => onChange(select.value));
+                    container.appendChild(select);
+                };
+                createFilterSelect(catContainer,
+                    [...customTags, ...mangasMeta.map(m => m.category || '未分類')],
+                    currentCategoryFilter, value => { currentCategoryFilter = value; renderBookshelf(); });
+                document.querySelector('#shelfAdvancedFilters summary').textContent =
+                    currentCategoryFilter === '全部' ? '標籤篩選' : `標籤：${currentCategoryFilter}`;
+
+                const rail = document.getElementById('shelfAuthorRail');
+                const picker = document.getElementById('shelfAuthorPicker');
+                const previousRailScroll = rail.scrollTop;
+                rail.replaceChildren();
+                picker.hidden = true;
+                document.getElementById('shelfSearchCount').textContent = `0 / ${mangasMeta.length} 冊`;
+                if ((!mangasMeta || mangasMeta.length === 0) && !Object.values(savedSeriesGroups).some(v => v.length)) {
+                    grid.innerHTML = '<p style="color: #888; text-align: center; grid-column: 1 / -1;">書櫃目前沒有漫畫</p>';
+                    return;
+                }
+
+                const filtered = mangasMeta.filter(m => {
+                    const matchCat = currentCategoryFilter === '全部' || (m.category || '未分類') === currentCategoryFilter;
+                    const haystack = [m.title,m.author,m.series,m.category,m.folderName,m.episode].filter(x => x != null).join(' ').toLocaleLowerCase();
+                    const matchSearch = currentShelfSearch.split(/\s+/).filter(Boolean).every(term => haystack.includes(term));
+                    return matchCat && matchSearch;
+                });
+
+                document.getElementById('shelfSearchCount').textContent = `${filtered.length} / ${mangasMeta.length} 冊`;
+
+                const visibleCustomAuthors = Object.keys(savedSeriesGroups).filter(author =>
+                    (savedSeriesGroups[author] || []).length && !currentShelfSearch
+                );
+                if (filtered.length === 0 && !visibleCustomAuthors.length) {
+                    grid.innerHTML = '<p style="color: #888; text-align: center; grid-column: 1 / -1;">沒有符合此條件的漫畫</p>';
+                    return;
+                }
+
+                grid.innerHTML = '';
+                const grouped = new Map();
+                filtered.forEach(m => {
+                    const author = m.author || '未知作者';
+                    if (!grouped.has(author)) grouped.set(author, []);
+                    grouped.get(author).push(m);
+                });
+                visibleCustomAuthors.forEach(author => {
+                    if (!grouped.has(author)) grouped.set(author, []);
+                });
+                const authorNames = [...grouped.keys()].sort((a, b) => a.localeCompare(b, 'zh-TW'));
+                if (!authorNames.includes(activeShelfAuthor)) activeShelfAuthor = authorNames[0] || null;
+                picker.hidden = !authorNames.length;
+                document.getElementById('shelfAuthorSummary').textContent = activeShelfAuthor ? `作者：${activeShelfAuthor}` : '切換作者';
+                for (const authorName of authorNames) {
+                    const tab = document.createElement('button');
+                    tab.type = 'button';
+                    tab.className = 'shelf-author-tab';
+                    tab.title = authorName;
+                    tab.setAttribute('aria-pressed', String(activeShelfAuthor === authorName));
+                    const titleSpan = document.createElement('span');
+                    titleSpan.className = 'shelf-author-tab-name';
+                    titleSpan.textContent = authorName;
+                    const numberSpan = document.createElement('span');
+                    numberSpan.className = 'shelf-author-tab-count';
+                    numberSpan.textContent = `${grouped.get(authorName).length} 本`;
+                    tab.append(titleSpan, numberSpan);
+                    tab.addEventListener('click', event => {
+                        if (activeShelfAuthor === authorName) return;
+                        activeShelfAuthor = authorName;
+                        const restoreFocus = event.detail === 0 && document.activeElement === tab;
+                        renderBookshelf();
+                        if (restoreFocus) rail.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+                        document.getElementById('bookshelfGrid').scrollTop = 0;
+                    });
+                    rail.appendChild(tab);
+                }
+                filterShelfAuthorChoices();
+                rail.scrollTop = previousRailScroll;
+                if (!activeShelfAuthor) return;
+                [activeShelfAuthor].forEach(author => {
+                    const mangas = grouped.get(author);
+                    const section = document.createElement('section');
+                    section.className = 'author-section';
+                    grid.appendChild(section);
+                    const seriesMap = new Map();
+                    mangas.forEach(m => {
+                        const name = m.series || '未分組';
+                        if (!seriesMap.has(name)) seriesMap.set(name, []);
+                        seriesMap.get(name).push(m);
+                    });
+                    (savedSeriesGroups[author] || []).forEach(name => {
+                        if (!seriesMap.has(name)) seriesMap.set(name, []);
+                    });
+                    orderedSeries(author, seriesMap.keys()).forEach(series => {
+                        const books = seriesMap.get(series).sort(seriesSort);
+                        const group = document.createElement('section');
+                        group.className = 'series-section';
+                        const key = seriesKey(author, series);
+                        if (!currentShelfSearch && collapsedSeries.has(key)) group.classList.add('collapsed');
+                        const groupHeader = document.createElement('button');
+                        groupHeader.type = 'button'; groupHeader.className = 'series-header';
+                        groupHeader.setAttribute('aria-expanded', String(!!currentShelfSearch || !collapsedSeries.has(key)));
+                        const arrow2 = document.createElement('span'); arrow2.className = 'series-arrow'; arrow2.textContent = '▾';
+                        const name = document.createElement('strong'); name.textContent = `📖 ${series}`;
+                        const groupCount = document.createElement('span'); groupCount.className = 'series-count'; groupCount.textContent = `${books.length} 集`;
+                        groupHeader.append(arrow2, name, groupCount);
+                        groupHeader.addEventListener('click', () => {
+                            if (collapsedSeries.has(key)) collapsedSeries.delete(key); else collapsedSeries.add(key);
+                            localStorage.setItem('manga_collapsed_series', JSON.stringify([...collapsedSeries]));
+                            renderBookshelf();
+                        });
+                        group.appendChild(groupHeader);
+                        const innerGrid = document.createElement('div'); innerGrid.className = 'bookshelf-grid author-grid';
+                        group.appendChild(innerGrid);
+                        section.appendChild(group);
+                        if (!currentShelfSearch && collapsedSeries.has(key)) return;
+                        books.forEach(m => {
+                    const card = document.createElement('div');
+                    card.className = 'shelf-card';
+                    let suppressNextClick = false;
+                    card.addEventListener('click', () => {
+                        if (suppressNextClick) { suppressNextClick = false; return; }
+                        selectManga(m.id);
+                    });
+                    card.addEventListener('contextmenu', e => {
+                        e.preventDefault();
+                        openCardMenu(m, e.clientX, e.clientY);
+                    });
+                    let longPressTimer = null;
+                    let startX = 0, startY = 0;
+                    card.addEventListener('touchstart', e => {
+                        if (e.touches.length !== 1) return;
+                        startX = e.touches[0].clientX;
+                        startY = e.touches[0].clientY;
+                        clearTimeout(longPressTimer);
+                        longPressTimer = setTimeout(() => {
+                            suppressNextClick = true;
+                            openCardMenu(m, startX, startY);
+                            setTimeout(() => { suppressNextClick = false; }, 800);
+                        }, 550);
+                    }, {passive:true});
+                    card.addEventListener('touchmove', e => {
+                        if (!e.touches.length || Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > 12) clearTimeout(longPressTimer);
+                    }, {passive:true});
+                    card.addEventListener('touchend', () => clearTimeout(longPressTimer));
+                    card.addEventListener('touchcancel', () => clearTimeout(longPressTimer));
+
+                    // 處理封面圖片 URL
+                    let coverUrl = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 140%22><rect width=%22100%22 height=%22140%22 fill=%22%23222%22/><text x=%2250%%22 y=%2250%%22 fill=%22%23666%22 font-size=%2212%22 text-anchor=%22middle%22>無封面</text></svg>';
+                    if (m.cover) {
+                        coverUrl = URL.createObjectURL(m.cover);
+                        shelfCoverObjectURLs.push(coverUrl);
+                    }
+
+                    const img = document.createElement('img');
+                    img.src = coverUrl;
+                    img.className = 'shelf-cover';
+                    img.alt = '封面';
+                    img.loading = 'lazy';
+                    img.decoding = 'async';
+                    const body = document.createElement('div');
+                    body.className = 'shelf-body';
+                    const info = document.createElement('div');
+                    const title = document.createElement('h4');
+                    title.className = 'shelf-title';
+                    title.title = m.title;
+                    title.textContent = m.title;
+                    const meta = document.createElement('p');
+                    meta.className = 'shelf-meta';
+                    meta.textContent = `📄 ${m.totalPages} 頁`;
+                    info.append(title, meta);
+                    body.append(info);
+                    const more = document.createElement('button');
+                    more.type = 'button';
+                    more.className = 'card-more';
+                    more.title = '編輯漫畫';
+                    more.setAttribute('aria-label', `管理 ${m.title}`);
+                    more.textContent = '⋯';
+                    more.addEventListener('click', e => {
+                        e.stopPropagation();
+                        const rect = more.getBoundingClientRect();
+                        openCardMenu(m, rect.left, rect.bottom + 4);
+                    });
+                    card.append(img, body, more);
+                    innerGrid.appendChild(card);
+                        });
+                    });
+                });
+        }
+
+        function selectManga(id) {
+            loadMangaFromDB(id);
+            closeModal('bookshelfModal');
+        }
+
+        window.changeMangaAuthor = function(id, newAuthor, event) {
+            if (event) event.stopPropagation();
+            if (sessionBooks.has(id)) { sessionBooks.get(id).meta.author = newAuthor; return; }
+            const tx = db.transaction("manga_meta", "readwrite");
+            const store = tx.objectStore("manga_meta");
+            const req = store.get(id);
+
+            req.onsuccess = (e) => {
+                let meta = e.target.result;
+                if (meta) {
+                    meta.author = newAuthor;
+                    store.put(meta);
+                    const cached = shelfMetaCache.find(m => m.id === id);
+                    if (cached) cached.author = newAuthor;
+                }
+            };
+        };
+
+        window.changeMangaCategory = function(id, newCategory, event) {
+            if (event) event.stopPropagation();
+            if (sessionBooks.has(id)) { sessionBooks.get(id).meta.category = newCategory; return; }
+            const tx = db.transaction("manga_meta", "readwrite");
+            const store = tx.objectStore("manga_meta");
+            const req = store.get(id);
+
+            req.onsuccess = (e) => {
+                let meta = e.target.result;
+                if (meta) {
+                    meta.category = newCategory;
+                    store.put(meta);
+                    const cached = shelfMetaCache.find(m => m.id === id);
+                    if (cached) cached.category = newCategory;
+                }
+            };
+        };
+
+        // v1.5.9: Native 入口只呼叫已存在的 Bridge API，不要求更換 Swift 檔案。
+        function setupNativeImportMode() {
+            const native = !!window.NativeBridge?.isNative;
+            const panel = document.getElementById('nativeImportModePanel');
+            if (!panel) return;
+            panel.hidden = !native;
+            if (native) {
+                document.querySelectorAll('#importModal button.import-choice').forEach(b => b.style.display = 'none');
+                document.querySelectorAll('#importModal .import-note').forEach(p => p.style.display = 'none');
+                document.querySelectorAll('#importModal label.import-choice').forEach(l => l.style.display = 'none');
+                const previous = localStorage.getItem('manga.nativeImportMode.v1');
+                const chosen = panel.querySelector(`input[value="${previous === 'library' ? 'library' : 'author'}"]`);
+                if (chosen) chosen.checked = true;
+            }
+        }
+        window.confirmNativeImportMode = function() {
+            const mode = document.querySelector('input[name="nativeImportMode"]:checked')?.value || 'author';
+            localStorage.setItem('manga.nativeImportMode.v1', mode);
+            if (!window.NativeBridge?.isNative) {
+                alert('此功能僅提供 macOS App 使用。'); return;
+            }
+            if (mode === 'library') linkAuthorLibrary();
+            else linkLocalFolder();
+        };
+        window.addEventListener('load', setupNativeImportMode);
+
+        // v1.5.9: 書櫃層級刪除，對 native 資料只保存 hidden，不刪除硬碟檔案。
+        async function removeEntireAuthorFromShelf(author) {
+            const affected = shelfMetaCache.filter(m => (m.author || '未知作者') === author);
+            if (!affected.length) {
+                if (customAuthors.includes(author)) {
+                    customAuthors = customAuthors.filter(a => a !== author);
+                    saveCustomAuthors();
+                }
+                delete savedSeriesGroups[author];
+                localStorage.setItem('manga_series_groups', JSON.stringify(savedSeriesGroups));
+                renderAuthorManager();
+                renderBookshelf();
+                return;
+            }
+            if (!confirm(`確定從書櫃移除「${author}」及旗下 ${affected.length} 本漫畫？\n\n僅移除書櫃紀錄，不會刪除 Finder 或外接硬碟中的圖片。`)) return;
+            const nativeBooks = affected.filter(m => sessionBooks.has(m.id) && m.source === 'native');
+            if (nativeBooks.length && !window.webkit?.messageHandlers?.reader) {
+                alert('找不到 macOS 原生儲存橋接，已取消以避免重新開啟後資料復原。'); return;
+            }
+            const dbBooks = affected.filter(m => !sessionBooks.has(m.id));
+            // IndexedDB 書籍並非外部檔案；此操作會刪除其資料庫紀錄。
+            if (dbBooks.length && !confirm(`包含 ${dbBooks.length} 本存於瀏覽器資料庫的漫畫，這些資料將永久移除。確定繼續？`)) return;
+            if (dbBooks.length && db) {
+                try {
+                    await new Promise((resolve,reject) => {
+                        const tx = db.transaction(['manga_meta','manga_pages','manga_folders'], 'readwrite');
+                        dbBooks.forEach(m => {
+                            tx.objectStore('manga_meta').delete(m.id);
+                            tx.objectStore('manga_pages').delete(m.id);
+                            tx.objectStore('manga_folders').delete(m.id);
+                        });
+                        tx.oncomplete = resolve;
+                        tx.onerror = () => reject(tx.error || Error('交易失敗'));
+                        tx.onabort = () => reject(tx.error || Error('交易中止'));
+                    });
+                } catch(err) {
+                    alert('移除作者失敗，未更新書櫃：' + err.message); return;
+                }
+            }
+            for (const m of nativeBooks) {
+                window.webkit.messageHandlers.reader.postMessage({ action:'saveMetadata', id:m.id, changes:{hidden:true} });
+            }
+            affected.forEach(m => sessionBooks.delete(m.id));
+            const ids = new Set(affected.map(m => m.id));
+            shelfMetaCache = shelfMetaCache.filter(m => !ids.has(m.id));
+            if (currentMangaMeta && ids.has(currentMangaMeta.id)) resetCurrentReader();
+            customAuthors = customAuthors.filter(a => a !== author);
+            saveCustomAuthors();
+            delete savedSeriesGroups[author];
+            localStorage.setItem('manga_series_groups', JSON.stringify(savedSeriesGroups));
+            renderAuthorManager();
+            renderBookshelf();
+        }
+
+        function renderAuthorManager() {
+            const listEl = document.getElementById('manageAuthorsList');
+            const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(group => group.dataset.author));
+            listEl.replaceChildren();
+            const query = document.getElementById('manageAuthorSearch').value.trim().toLocaleLowerCase();
+            const authors = [...new Set([
+                ...customAuthors,
+                ...shelfMetaCache.map(m => m.author || '未知作者'),
+                ...Object.keys(savedSeriesGroups)
+            ])].sort((a,b) => a.localeCompare(b,'zh-TW'));
+            let visible = 0;
+            for (const author of authors) {
+                const books = shelfMetaCache.filter(m => (m.author || '未知作者') === author);
+                const series = [...new Set([
+                    ...(savedSeriesGroups[author] || []),
+                    ...books.map(m => m.series || '未分組')
+                ])].sort((a,b) => a.localeCompare(b,'zh-TW'));
+                const matchingSeries = series.filter(name => name.toLocaleLowerCase().includes(query));
+                if (query && !author.toLocaleLowerCase().includes(query) && !matchingSeries.length) continue;
+                visible++;
+                const group = document.createElement('details');
+                group.className = 'manage-author-group';
+                group.dataset.author = author;
+                group.open = !!query || expanded.has(author) || author === activeShelfAuthor;
+                const summary = document.createElement('summary');
+                summary.textContent = `👤 ${author}　${books.length} 冊 · ${series.length} 個作品`;
+                group.appendChild(summary);
+                const actions = document.createElement('div');
+                actions.className = 'manage-series-actions';
+                actions.style.margin = '8px 0';
+                if (author !== '未知作者') {
+                    const rename = document.createElement('button');
+                    rename.className = 'btn btn-secondary'; rename.textContent = '✎ 更改作者名稱';
+                    rename.addEventListener('click', async () => { await renameAuthorGroup(author); renderAuthorManager(); });
+                    actions.appendChild(rename);
+                }
+                if (!books.length && customAuthors.includes(author) && author !== '未知作者') {
+                    const remove = document.createElement('button');
+                    remove.className = 'btn btn-danger'; remove.textContent = '移除空白作者';
+                    remove.addEventListener('click', () => { removeAuthor(customAuthors.indexOf(author)); renderAuthorManager(); });
+                    actions.appendChild(remove);
+                }
+                if (books.length) {
+                    const removeAll = document.createElement('button');
+                    removeAll.type = 'button';
+                    removeAll.className = 'btn btn-danger manage-author-remove-all';
+                    removeAll.textContent = `移除整個作者（${books.length} 本）`;
+                    removeAll.title = '只移除書櫃紀錄，不刪除原始漫畫資料夾';
+                    removeAll.addEventListener('click', () => removeEntireAuthorFromShelf(author));
+                    actions.appendChild(removeAll);
+                }
+                group.appendChild(actions);
+                renderAuthorSeries(author, group);
+                listEl.appendChild(group);
+            }
+            if (!visible) {
+                const message = document.createElement('p');
+                message.style.color = '#999';
+                message.textContent = '找不到符合的作者或作品群組';
+                listEl.appendChild(message);
+            }
+        }
+        document.getElementById('manageAuthorSearch').addEventListener('input', renderAuthorManager);
+
+        window.addNewAuthor = function() {
+            const input = document.getElementById('newAuthorInput');
+            const val = input.value.trim();
+            if (val && !customAuthors.includes(val)) {
+                customAuthors.push(val);
+                saveCustomAuthors();
+                input.value = '';
+                renderAuthorManager();
+                loadBookshelfData();
+            }
+        };
+
+        window.removeAuthor = function(index) {
+            customAuthors.splice(index, 1);
+            saveCustomAuthors();
+            renderAuthorManager();
+            loadBookshelfData();
+        };
+
+        function renderTagManager() {
+            const listEl = document.getElementById('manageTagsList');
+            listEl.innerHTML = '';
+            customTags.forEach((tag, idx) => {
+                const item = document.createElement('div');
+                item.className = 'manage-tag-item';
+                const name = document.createElement('span');
+                name.textContent = `🏷️ ${tag}`;
+                const control = document.createElement(tag === '未分類' ? 'span' : 'button');
+                control.textContent = tag === '未分類' ? '預設' : '刪除';
+                if (tag !== '未分類') {
+                    control.type = 'button'; control.className = 'btn btn-danger';
+                    control.addEventListener('click', () => removeTag(idx));
+                }
+                item.append(name, control);
+                listEl.appendChild(item);
+            });
+        }
+
+        window.addNewTag = function() {
+            const input = document.getElementById('newTagInput');
+            const val = input.value.trim();
+            if (val && !customTags.includes(val)) {
+                customTags.push(val);
+                saveCustomTags();
+                input.value = '';
+                renderTagManager();
+                loadBookshelfData();
+            }
+        };
+
+        window.removeTag = function(index) {
+            customTags.splice(index, 1);
+            saveCustomTags();
+            renderTagManager();
+            loadBookshelfData();
+        };
+
+        window.deleteManga = function(id, title, event) {
+            if (event) event.stopPropagation();
+            const source = shelfMetaCache.find(m => m.id === id)?.source;
+            if (confirm(source === 'native' || source === 'folder' || source === 'session'
+                ? `從書櫃移除「${title}」？不會刪除 Mac 上的原始圖片。`
+                : `確定要刪除漫畫『${title}』嗎？此動作無法復原。`)) {
+                if (sessionBooks.has(id)) {
+                    sessionBooks.delete(id);
+                    shelfMetaCache = shelfMetaCache.filter(m => m.id !== id);
+                    renderBookshelf();
+                    if (currentMangaMeta?.id === id) resetCurrentReader();
+                    return;
+                }
+                const tx = db.transaction(["manga_meta", "manga_pages", "manga_folders"], "readwrite");
+                tx.objectStore("manga_meta").delete(id);
+                tx.objectStore("manga_pages").delete(id);
+                tx.objectStore('manga_folders').delete(id);
+
+                tx.oncomplete = () => {
+                    loadBookshelfData();
+                    if (currentMangaMeta?.id === id) resetCurrentReader();
+                };
+            }
+        };
+
+        function resetCurrentReader() {
+            currentMangaMeta = null;
+            currentMangaPages = null;
+            ++readingGeneration;
+            revokeActiveBlobURLs();
+            welcomeScreen.style.display = 'flex';
+            webtoonContainer.innerHTML = '';
+            pagedContainer.style.display = 'none';
+            floatingPanel.style.display = 'none';
+            mangaTitleEl.textContent = '漫畫瀏覽器';
+            topBar.classList.remove('hidden');
+        }
+
+        function render() {
+            if (!currentMangaPages || !currentMangaPages.pages) return;
+            revokeActiveBlobURLs();
+            welcomeScreen.style.display = 'none';
+            floatingPanel.style.display = 'flex';
+            
+            pageRange.min = 0;
+            pageRange.max = currentMangaPages.pages.length - 1;
+            pageRange.value = currentIndex;
+            nextEpisodeId = null;
+            updateNextEpisodeButton(false);
+            refreshNextEpisode();
+
+            const mode = modeSelect.value;
+            document.body.classList.toggle('paged-reading', mode === 'paged');
+            webtoonContainer.innerHTML = '';
+
+            if (mode === 'webtoon') {
+                clearTimeout(hideTimeout);
+                topBar.classList.remove('hidden');
+                pagedContainer.style.display = 'none';
+                webtoonContainer.style.display = 'flex';
+                webtoonContainer.style.flexDirection = 'column';
+                webtoonContainer.style.alignItems = 'center';
+
+                const generation = readingGeneration;
+                pageObserver = new IntersectionObserver(entries => {
+                    if (generation !== readingGeneration || modeSelect.value !== 'webtoon') return;
+                    entries.forEach(({target: img, isIntersecting}) => {
+                        const idx = Number(img.dataset.index);
+                        if (isIntersecting && !img.dataset.objectUrl) {
+                            const blob = currentMangaPages?.pages?.[idx];
+                            if (!blob) return;
+                            const url = URL.createObjectURL(blob);
+                            img.dataset.objectUrl = url;
+                            img.src = url;
+                        } else if (!isIntersecting) releasePageImage(img);
+                    });
+                }, {rootMargin: '1500px 0px'});
+                progressObserver = new IntersectionObserver(entries => {
+                    if (isDraggingSlider || generation !== readingGeneration || modeSelect.value !== 'webtoon') return;
+                    const visible = entries.filter(e => e.isIntersecting);
+                    if (visible.length) {
+                        currentIndex = Number(visible[0].target.dataset.index);
+                        pageRange.value = currentIndex;
+                        pageIndicator.textContent = `${currentIndex + 1} / ${currentMangaPages.pages.length}`;
+                        updateNextEpisodeButton(currentIndex === currentMangaPages.pages.length - 1);
+                    }
+                }, {rootMargin: '-45% 0px -45% 0px'});
+                currentMangaPages.pages.forEach((blob, idx) => {
+                    const img = document.createElement('img');
+                    img.className = 'webtoon-page';
+                    img.dataset.index = idx;
+                    const size = currentMangaMeta?.dimensions?.[idx];
+                    if (size?.width && size?.height) img.style.aspectRatio = `${size.width} / ${size.height}`;
+                    else img.style.minHeight = '60vh';
+                    img.onload = () => {
+                        if (!img.naturalWidth || !img.naturalHeight) return;
+                        img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+                        img.style.minHeight = '';
+                        if (currentMangaMeta?.dimensions) currentMangaMeta.dimensions[idx] ||= {width:img.naturalWidth, height:img.naturalHeight};
+                    };
+                    img.loading = 'lazy';
+                    img.decoding = 'async';
+                    webtoonContainer.appendChild(img);
+                    pageObserver.observe(img);
+                    progressObserver.observe(img);
+                });
+                pageIndicator.textContent = `${currentIndex + 1} / ${currentMangaPages.pages.length}`;
+                requestAnimationFrame(() => webtoonContainer.querySelector(`[data-index="${currentIndex}"]`)?.scrollIntoView({block:'start'}));
+            } else {
+                webtoonContainer.style.display = 'none';
+                pagedContainer.style.display = 'flex';
+                updatePagedView();
+                scheduleToolbarHide(1200);
+            }
+        }
+
+        function updatePagedView() {
+            if (!currentMangaPages?.pages?.[currentIndex] || modeSelect.value !== 'paged') return;
+            pagedImage.removeAttribute('src');
+            if (pagedObjectURL) URL.revokeObjectURL(pagedObjectURL);
+            const url = URL.createObjectURL(currentMangaPages.pages[currentIndex]);
+            pagedObjectURL = url;
+            pagedImage.src = url;
+            pageIndicator.textContent = `${currentIndex + 1} / ${currentMangaPages.pages.length}`;
+            pageRange.value = currentIndex;
+            updateNextEpisodeButton(currentIndex === currentMangaPages.pages.length - 1);
+        }
+
+        function nextPage() {
+            if (currentMangaPages && currentIndex < currentMangaPages.pages.length - 1) {
+                currentIndex++;
+                updatePagedView();
+            } else if (modeSelect.value === 'paged' && nextEpisodeId) {
+                openNextEpisode();
+            }
+        }
+
+        function prevPage() {
+            if (currentMangaPages && currentIndex > 0) {
+                currentIndex--;
+                updatePagedView();
+            }
+        }
+
+        // 僅在左右翻頁、無對話框且沒有編輯焦點時攔截方向鍵。
+        document.addEventListener('keydown', e => {
+            if (e.defaultPrevented || e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            if (modeSelect.value !== 'paged' || !currentMangaPages?.pages?.length) return;
+            if (activeCardMenu || [...document.querySelectorAll('.modal')].some(el => el.style.display === 'flex')) return;
+            const target = e.target;
+            if (target?.closest?.('input, textarea, select, button, [contenteditable="true"], [role="textbox"]')) return;
+            e.preventDefault();
+            if (e.key === 'ArrowLeft') prevPage();
+            else nextPage();
+        });
+
+        window.promptJumpPage = function() {
+            if (!currentMangaPages || !currentMangaPages.pages) return;
+            const total = currentMangaPages.pages.length;
+            const input = prompt(`請輸入要跳轉的頁數 (1 ~ ${total})：`, currentIndex + 1);
+            if (input !== null) {
+                const targetPage = parseInt(input);
+                if (!isNaN(targetPage) && targetPage >= 1 && targetPage <= total) {
+                    currentIndex = targetPage - 1;
+                    pageRange.value = currentIndex;
+                    if (modeSelect.value === 'paged') {
+                        updatePagedView();
+                    } else {
+                        const targetImg = webtoonContainer.querySelector(`[data-index="${currentIndex}"]`);
+                        if (targetImg) {
+                            targetImg.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    }
+                    pageIndicator.textContent = `${currentIndex + 1} / ${total}`;
+                } else {
+                    alert("輸入的頁數超出範圍或格式錯誤！");
+                }
+            }
+        };
+
+        pageRange.addEventListener('mousedown', () => { isDraggingSlider = true; });
+        pageRange.addEventListener('touchstart', () => { isDraggingSlider = true; });
+        window.addEventListener('mouseup', () => { isDraggingSlider = false; });
+        window.addEventListener('touchend', () => { isDraggingSlider = false; });
+
+        pageRange.addEventListener('input', (e) => {
+            if (!currentMangaPages || !currentMangaPages.pages) return;
+            const val = parseInt(e.target.value);
+            currentIndex = val;
+            pageIndicator.textContent = `${currentIndex + 1} / ${currentMangaPages.pages.length}`;
+            updateNextEpisodeButton(currentIndex === currentMangaPages.pages.length - 1);
+
+            if (modeSelect.value === 'paged') {
+                updatePagedView();
+            } else {
+                const targetImg = webtoonContainer.querySelector(`[data-index="${currentIndex}"]`);
+                if (targetImg) {
+                    targetImg.scrollIntoView({ behavior: 'auto', block: 'start' });
+                }
+            }
+        });
+
+        // 頁碼由 progressObserver 追蹤，避免 scroll 時反覆量測全部圖片。
+
+        function showShelfManagerPanel(panel) {
+            const authors = panel === 'authors';
+            document.getElementById('shelfManagerAuthors').hidden = !authors;
+            document.getElementById('shelfManagerTags').hidden = authors;
+            document.getElementById('shelfManagerAuthorsTab').setAttribute('aria-pressed', String(authors));
+            document.getElementById('shelfManagerTagsTab').setAttribute('aria-pressed', String(!authors));
+            if (authors) renderAuthorManager();
+            else renderTagManager();
+        }
+        function openShelfManager() {
+            closeCardMenu();
+            document.getElementById('manageAuthorSearch').value = '';
+            showShelfManagerPanel('authors');
+            openModal('shelfManagerModal');
+        }
+
+        function openModal(id) { 
+            clearTimeout(hideTimeout);
+            topBar.classList.remove('hidden');
+            document.getElementById(id).style.display = 'flex'; 
+        }
+        function closeModal(id) { 
+            document.getElementById(id).style.display = 'none'; 
+            closeCardMenu();
+            if (id === 'bookshelfModal') revokeShelfCoverURLs(); // 關閉書櫃時釋放封面記憶體
+            scheduleToolbarHide();
+        }
+
+        function showLoading(text) {
+            document.getElementById('loading-detail').textContent = text;
+            document.getElementById('loading-overlay').style.display = 'flex';
+        }
+        function hideLoading() { document.getElementById('loading-overlay').style.display = 'none'; }
+
+        // 設定改為完整工作區，透過明確分頁切換，不再堆疊長篇小視窗。
+        window.showSettingsPanel = function(name) {
+            const names = ['reading','data','system'];
+            if (!names.includes(name)) return;
+            names.forEach(key => {
+                const panel = document.getElementById(`settings${key[0].toUpperCase()}${key.slice(1)}Panel`);
+                panel.classList.toggle('active', key === name);
+            });
+            document.querySelectorAll('#settingsModal .settings-nav-button').forEach((button,index) => {
+                const selected = names[index] === name;
+                button.setAttribute('aria-selected',String(selected));
+                button.tabIndex = selected ? 0 : -1;
+            });
+            document.querySelector('#settingsModal .settings-panel-wrap').scrollTop = 0;
+        };
+
+        const shelfAuthorSearch = document.getElementById('shelfAuthorSearch');
+        function filterShelfAuthorChoices() {
+            const rail = document.getElementById('shelfAuthorRail');
+            const terms = shelfAuthorSearch.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+            let matches = 0;
+            for (const choice of rail.children) {
+                const name = choice.title.toLocaleLowerCase();
+                choice.hidden = !terms.every(term => name.includes(term));
+                if (!choice.hidden) matches++;
+            }
+            document.getElementById('shelfAuthorEmpty').hidden = matches > 0;
+        }
+        shelfAuthorSearch.addEventListener('input', () => {
+            filterShelfAuthorChoices();
+            document.getElementById('shelfAuthorRail').scrollTop = 0;
+        });
+        shelfAuthorSearch.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || event.isComposing) return;
+            document.querySelector('#shelfAuthorRail button:not([hidden])')?.click();
+        });
+
+        window.clearShelfFilters = function() {
+            currentShelfSearch = '';
+            currentCategoryFilter = '全部';
+            document.getElementById('bookshelfSearch').value = '';
+            shelfAuthorSearch.value = '';
+            renderBookshelf();
+        };
+        let shelfSearchDebounce = null;
+        document.getElementById('bookshelfSearch').addEventListener('input', e => {
+            clearTimeout(shelfSearchDebounce);
+            const term = e.target.value.trim().toLocaleLowerCase();
+            shelfSearchDebounce = setTimeout(() => {
+                currentShelfSearch = term;
+                renderBookshelf();
+            }, 120);
+        });
+
+        modeSelect.addEventListener('change', render);
+        widthSelect.addEventListener('change', (e) => document.documentElement.style.setProperty('--max-width', e.target.value));
+        gapSelect.addEventListener('change', (e) => document.documentElement.style.setProperty('--img-gap', e.target.value));
+    </script>
+</body>
+</html>
