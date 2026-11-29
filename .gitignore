@@ -1,0 +1,10 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+/DerivedData/
+/build/
+/MangaReaderMac.app/
+/build-verification.log
+漫畫備份-*/
+.manga-backup-*/
+.manga-reader-backup.json
