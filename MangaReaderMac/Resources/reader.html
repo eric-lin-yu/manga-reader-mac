@@ -115,8 +115,6 @@
         #bookshelfModal .bookshelf-header { flex-shrink: 0; }
         #bookshelfModal .filter-section { flex-shrink: 0; }
         #bookshelfModal .filter-tags { max-height: 96px; overflow-y: auto; }
-        #bookshelfModal .author-sections { padding: 4px 3px 18px; }
-        #bookshelfModal .author-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
         #bookshelfModal .shelf-cover { height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
         #bookshelfModal .shelf-title { font-size: 14px; line-height: 1.45; }
         #bookshelfModal .shelf-card { min-width: 0; }
@@ -173,13 +171,6 @@
         .filter-section { display: flex; flex-direction: column; gap: 6px; }
         .filter-title { font-size: 12px; color: #888; }
         .filter-tags { display: flex; gap: 6px; flex-wrap: wrap; }
-        .shelf-search-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-        .shelf-search-bar input { flex:1; min-width:220px; min-height:44px; border-radius:9px; padding:10px 14px; }
-        .shelf-filter-details { background:#242424; border:1px solid #414141; border-radius:9px; padding:10px 12px; }
-        .shelf-filter-details summary { cursor:pointer; color:#b8d9b9; font-size:13px; font-weight:650; }
-        .shelf-filter-detail-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-top:12px; }
-        .shelf-filter-detail-grid label { display:flex; flex-direction:column; gap:6px; color:#aaa; font-size:12px; }
-        .shelf-filter-detail-grid select { min-height:42px; width:100%; }
         .shelf-search-count { color:#969b99; font-size:12px; margin-left:auto; }
         .manage-author-search { width:100%; min-height:44px; box-sizing:border-box; margin:10px 0; }
         .manage-author-group { border:1px solid #414141; border-radius:9px; padding:9px 12px; margin-bottom:8px; }
@@ -305,7 +296,6 @@
             #bookshelfModal > .modal-content-large { padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); gap: 10px; }
             #bookshelfModal .bookshelf-header h3 { font-size: 17px !important; }
             #bookshelfModal .bookshelf-header .btn { font-size: 12px !important; padding: 6px 8px !important; }
-            #bookshelfModal .author-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 8px; }
             #bookshelfModal .filter-tags { max-height: 86px; }
         }
 
@@ -332,33 +322,52 @@
         .native-import-apply { justify-content:center; min-height:44px; }
         .manage-author-remove-all { margin-left:8px; }
 
-        .shelf-author-picker { min-width: 0; flex: 0 0 auto; border-bottom: 1px solid #3e3e3e; padding: 4px 0 8px; }
-        .shelf-author-picker summary { cursor: pointer; padding: 7px 4px; overflow-wrap: anywhere; }
-        #shelfAuthorSearch { width: 100%; box-sizing: border-box; min-height: 36px; padding: 6px 10px; color: #eee; background: #252525; border: 1px solid #555; border-radius: 8px; }
-        .shelf-author-rail {
-            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
-            max-height: min(150px, 24vh); overflow-y: auto; overscroll-behavior: contain;
-            padding: 6px 4px 4px; scrollbar-width: thin;
+        .shelf-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; position:relative; }
+        .shelf-query { flex:1 1 260px; min-width:0; position:relative; }
+        .shelf-query-box, .shelf-chips { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+        .shelf-query-box { padding:4px 7px; border:1px solid #555; border-radius:9px; background:#252525; }
+        .shelf-query-box:focus-within { border-color:#82cc87; }
+        #bookshelfSearch { flex:1 1 140px; min-width:0; min-height:34px; border:0; padding:4px; outline:0; background:transparent; color:#eee; }
+        .shelf-chip { border:1px solid #537559; border-radius:15px; background:#243f29; color:#e2f4e3; padding:4px 9px; cursor:pointer; }
+        .shelf-search-count { color:#aaa; font-size:13px; white-space:nowrap; }
+        .shelf-suggestions, .shelf-tag-panel { position:absolute; z-index:5; background:#262626; border:1px solid #555; border-radius:10px; padding:10px; box-shadow:0 12px 28px #0009; max-height: min(42dvh, 340px); overflow:auto; }
+        .shelf-suggestions { inset:calc(100% + 4px) 0 auto; display:grid; gap:4px; }
+        .shelf-tag-panel { inset:calc(100% + 6px) 0 auto auto; width:min(340px, 100%); box-sizing:border-box; }
+        .shelf-tag-panel header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+        .shelf-suggestions[hidden], .shelf-tag-panel[hidden], .shelf-drawer-backdrop[hidden], #shelfClear[hidden] { display:none; }
+        .shelf-layout { display:grid; grid-template-columns:clamp(186px, 19vw, 252px) minmax(0, 1fr); gap:16px; min-height:0; flex:1; }
+        .shelf-sidebar { display:flex; flex-direction:column; gap:8px; min-height:0; border-right:1px solid #3e3e3e; padding-right:10px; }
+        .shelf-sidebar header { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+        .shelf-author-columns { display:flex; flex:1; min-height:0; gap:3px; }
+        .shelf-author-list { flex:1; min-width:0; overflow-y:auto; overscroll-behavior:contain; }
+        .shelf-author-row { width:100%; height:40px; display:flex; align-items:center; justify-content:space-between; gap:6px; padding:0 8px; border:0; border-radius:7px; background:transparent; color:#eee; text-align:left; cursor:pointer; }
+        .shelf-author-row[aria-pressed="true"] { background:#25432b; color:#e5f8e6; }
+        .shelf-author-row span:first-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+        .shelf-author-row small { flex-shrink:0; color:#bbb; }
+        .shelf-kana-index { display:flex; flex-direction:column; align-items:stretch; overflow:auto; }
+        .shelf-kana-index button { background:none; color:#a9d8ad; border:0; cursor:pointer; min-height:20px; padding:2px 4px; }
+        .shelf-content { min-height:0; overflow-y:auto; overflow-x:hidden; padding:2px 4px 18px; }
+        .shelf-wall { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; align-items:start; }
+        .shelf-wall-section + .shelf-wall-section { margin-top:20px; }
+        .shelf-wall-section h4, .shelf-continue h4 { margin:6px 0 10px; }
+        .shelf-continue { margin-bottom:18px; }
+        .shelf-continue-row { display:grid; grid-auto-flow:column; grid-auto-columns:clamp(100px, 15vw, 148px); justify-content:start; gap:10px; overflow-x:auto; padding:3px 2px 9px; }
+        .shelf-stack-count { position:absolute; top:7px; right:7px; background:#111e; color:#fff; border-radius:6px; padding:4px 7px; font-size:12px; }
+        .shelf-card-open { display:flex; flex-direction:column; text-align:left; padding:0; border:0; color:inherit; background:none; cursor:pointer; width:100%; }
+        .shelf-card-open .shelf-body { box-sizing:border-box; width:100%; }
+        .shelf-empty { color:#aaa; padding:12px 0; }
+        .shelf-drawer-toggle, .shelf-drawer-close { display:none !important; }
+        @media (max-width:1180px) { .shelf-wall { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+        @media (max-width:900px) and (orientation:landscape) { .shelf-wall { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+        @media (max-width:760px), (max-width:1100px) and (orientation:portrait) {
+            .shelf-layout { grid-template-columns:minmax(0,1fr); }
+            .shelf-sidebar { display:none; position:fixed; inset:0 auto 0 0; width:min(300px, 86vw); z-index:7; padding:16px; box-sizing:border-box; background:#222; }
+            .shelf-layout[data-drawer-open] .shelf-sidebar { display:flex; }
+            .shelf-drawer-toggle, .shelf-drawer-close { display:inline-flex !important; }
+            .shelf-drawer-backdrop { position:fixed; inset:0; z-index:6; background:#0009; border:0; }
+            .shelf-tag-panel { position:fixed; inset:auto 0 0; width:100%; border-radius:14px 14px 0 0; padding:14px 14px max(14px,env(safe-area-inset-bottom)); }
         }
-        .shelf-author-tab {
-            display: flex; justify-content: space-between; align-items: center; gap: 8px;
-            border: 1px solid #4a4a4a; color: #ccc; background: #292929;
-            border-radius: 8px; padding: 6px 10px; min-height: 36px;
-            cursor: pointer; min-width: 0; text-align: left; font-size: 14px;
-        }
-        .shelf-author-tab[hidden], .shelf-author-picker[hidden] { display: none; }
-        .shelf-author-tab[aria-pressed="true"] { background: #20402a; color: #fff; border-color: #4CAF50; }
-        .shelf-author-tab:focus-visible { outline: 2px solid #89d990; outline-offset: 1px; }
-        .shelf-author-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .shelf-author-tab-count { color: #aaa; font-size: 12px; flex-shrink: 0; }
-        #shelfAuthorEmpty { margin: 6px 4px 0; color: #aaa; font-size: 13px; }
-        #bookshelfModal .author-sections { overflow-y: auto; overflow-x: hidden; flex: 1 1 auto; min-height: 0; }
-        #bookshelfModal .author-section { overflow: visible; background: transparent; border: 0; }
-        #bookshelfModal .series-section { margin: 12px 0; }
-        #bookshelfModal .author-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-        @media (max-width: 600px) {
-            #bookshelfModal .author-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
+        @media (max-width:600px) { .shelf-wall { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
     </style>
 </head>
@@ -450,38 +459,53 @@
     </div>
 
     <!-- 放大版書櫃視窗 -->
-    <div class="modal" id="bookshelfModal">
+    <div class="modal" id="bookshelfModal" role="dialog" aria-modal="true" aria-label="我的書櫃">
         <div class="modal-content-large">
-            <div class="bookshelf-header">
-                <h3 style="margin: 0; font-size: 18px;">📚 我的書櫃</h3>
-                <div style="display: flex; gap: 8px;">
-                    <button type="button" class="btn btn-secondary" onclick="openShelfManager()">編輯</button>
-                    <button type="button" class="btn btn-secondary" style="padding: 4px 10px;" onclick="closeModal('bookshelfModal')">✕</button>
-                </div>
-            </div>
-
-            <div class="filter-section">
-                <div class="shelf-search-bar">
-                    <input type="search" id="bookshelfSearch" placeholder="搜尋漫畫、作者、作品或標籤…" aria-label="搜尋書櫃" autocomplete="off">
-                    <button type="button" class="btn btn-secondary" onclick="clearShelfFilters()">清除</button>
-                    <span class="shelf-search-count" id="shelfSearchCount"></span>
-                </div>
-                <details class="shelf-filter-details" id="shelfAdvancedFilters">
-                    <summary>標籤篩選</summary>
-                    <div class="shelf-filter-detail-grid">
-                        <label>標籤<div id="filterCategoryContainer"></div></label>
+            <div class="shelf-toolbar">
+                <button type="button" class="btn btn-secondary shelf-drawer-toggle" id="shelfDrawerToggle" aria-controls="shelfSidebar" aria-expanded="false">作者</button>
+                <div class="shelf-query">
+                    <div class="shelf-query-box">
+                        <div class="shelf-chips" id="shelfAuthorChip"></div>
+                        <input type="search" id="bookshelfSearch" placeholder="搜尋漫畫、作者、作品或標籤…" aria-label="搜尋書櫃，輸入 @ 查找作者或 # 查找標籤" autocomplete="off" aria-controls="shelfSuggestions">
                     </div>
-                </details>
+                    <div class="shelf-suggestions" id="shelfSuggestions" aria-label="搜尋建議" hidden></div>
+                </div>
+                <button type="button" class="btn btn-secondary" id="shelfTagToggle" aria-controls="shelfTagPanel" aria-expanded="false">篩選</button>
+                <div class="shelf-tag-panel" id="shelfTagPanel" aria-label="標籤篩選" hidden>
+                    <header><strong>標籤</strong><button type="button" class="btn btn-secondary" id="shelfTagDone">完成</button></header>
+                    <div class="shelf-chips" id="shelfTagOptions"></div>
+                </div>
+                <select id="shelfSort" aria-label="作品排序">
+                    <option value="library">書櫃順序</option><option value="name">作品名稱</option><option value="recent">最近閱讀</option>
+                </select>
+                <select id="shelfGroup" aria-label="分組方式">
+                    <option value="none">不分組</option><option value="author">依作者</option><option value="work">依作品</option><option value="recent">依最近閱讀</option>
+                </select>
+                <button type="button" class="btn btn-secondary" onclick="openShelfManager()">編輯</button>
+                <button type="button" class="btn btn-secondary" onclick="closeModal('bookshelfModal')" aria-label="關閉書櫃">✕</button>
             </div>
-
-            <details class="shelf-author-picker" id="shelfAuthorPicker" open>
-                <summary id="shelfAuthorSummary">切換作者</summary>
-                <input type="search" id="shelfAuthorSearch" placeholder="搜尋作者名稱…" aria-label="搜尋作者名稱" autocomplete="off">
-                <div class="shelf-author-rail" id="shelfAuthorRail" role="group" aria-label="作者快速切換"></div>
-                <p id="shelfAuthorEmpty" role="status" hidden>找不到符合的作者</p>
-            </details>
-            <div class="author-sections" id="bookshelfGrid">
-                <p style="color: #888; text-align: center; grid-column: 1 / -1;">載入中...</p>
+            <div class="shelf-chips">
+                <div class="shelf-chips" id="shelfTagChips"></div>
+                <button type="button" class="shelf-chip" id="shelfClear" onclick="clearShelfFilters()" hidden>清除條件</button>
+                <span class="shelf-search-count" id="shelfSearchCount" role="status"></span>
+            </div>
+            <div class="shelf-layout" id="shelfLayout">
+                <button type="button" class="shelf-drawer-backdrop" id="shelfDrawerBackdrop" aria-label="關閉作者側欄" hidden></button>
+                <aside class="shelf-sidebar" id="shelfSidebar" aria-label="作者">
+                    <header>
+                        <strong>作者</strong>
+                        <select id="shelfAuthorSort" aria-label="作者排序">
+                            <option value="kana">五十音／名稱</option><option value="count">漫畫本數</option><option value="new">最近新增</option>
+                        </select>
+                        <button type="button" class="btn btn-secondary shelf-drawer-close" id="shelfDrawerClose" aria-label="關閉作者側欄">✕</button>
+                    </header>
+                    <button type="button" class="shelf-author-row" id="shelfAllAuthors">全部</button>
+                    <div class="shelf-author-columns">
+                        <div class="shelf-author-list" id="shelfAuthorList" role="group" aria-label="作者列表"></div>
+                        <nav class="shelf-kana-index" id="shelfKanaIndex" aria-label="五十音索引"></nav>
+                    </div>
+                </aside>
+                <main class="shelf-content" id="bookshelfGrid" aria-label="漫畫書櫃"></main>
             </div>
         </div>
     </div>
@@ -686,8 +710,13 @@
         let shelfCoverObjectURLs = []; // 書櫃封面專用清理池
         let isDraggingSlider = false;
 
-        let currentCategoryFilter = '全部';
-        let currentShelfSearch = '';
+        const shelfTags = new Set();
+        let activeShelfSeries = null;
+        let shelfWallScroll = 0;
+        let shelfSearchTimer;
+        let shelfAuthorRows = [];
+        const shelfReadHistory = loadShelfMap('manga_read_history');
+        const shelfFirstSeen = loadShelfMap('manga_shelf_first_seen');
         let activeShelfAuthor = null;
         let collapsedAuthors = new Set();
         try { collapsedAuthors = new Set(JSON.parse(localStorage.getItem('manga_collapsed_authors') || '[]')); } catch (_) {}
@@ -1304,7 +1333,7 @@
             } finally { hideLoading(); }
         }
 
-        async function openLinkedBook(meta, handle, generation) {
+        async function openLinkedBook(meta, handle, generation, resumePage = 0) {
             if (!handle) { hideLoading(); alert('找不到資料夾參照，請重新連結該資料夾。'); return; }
             try {
                 const permission = await handle.queryPermission({mode:'read'});
@@ -1316,7 +1345,7 @@
                 if (generation !== readingGeneration) return;
                 currentMangaMeta = meta;
                 currentMangaPages = {id:meta.id, pages:files};
-                currentIndex = 0;
+                currentIndex = Math.max(0, Math.min(resumePage, files.length - 1));
                 mangaTitleEl.textContent = `${meta.title} [${meta.author}]`;
                 render();
             } catch (err) {
@@ -1829,13 +1858,13 @@
             }
         };
 
-        function loadMangaFromDB(id) {
+        function loadMangaFromDB(id, resumePage = 0) {
             if (sessionBooks.has(id)) {
                 const item = sessionBooks.get(id);
                 ++readingGeneration;
                 currentMangaMeta = item.meta;
                 currentMangaPages = {id, pages:item.pages};
-                currentIndex = 0;
+                currentIndex = Math.max(0, Math.min(resumePage, currentMangaPages.pages.length - 1));
                 mangaTitleEl.textContent = `${item.meta.title} [${item.meta.author}]`;
                 render();
                 return;
@@ -1851,7 +1880,7 @@
             tx.oncomplete = () => {
                 if (generation !== readingGeneration) return;
                 if (reqMeta.result?.source === 'folder') {
-                    openLinkedBook(reqMeta.result, reqFolder.result?.handle, generation);
+                    openLinkedBook(reqMeta.result, reqFolder.result?.handle, generation, resumePage);
                     return;
                 }
                 hideLoading();
@@ -1859,7 +1888,7 @@
                 currentMangaPages = reqPages.result;
                 if (currentMangaMeta && currentMangaPages) {
                     mangaTitleEl.textContent = `${currentMangaMeta.title} [${currentMangaMeta.author}]`;
-                    currentIndex = 0;
+                    currentIndex = Math.max(0, Math.min(resumePage, currentMangaPages.pages.length - 1));
                     render();
                 }
                 else alert('漫畫資料不完整，無法開啟。');
@@ -1923,213 +1952,375 @@
             tx.onerror = () => { grid.textContent = '書櫃讀取失敗'; };
         }
 
-        function renderBookshelf() {
-            closeCardMenu();
-            const grid = document.getElementById('bookshelfGrid');
-            const catContainer = document.getElementById('filterCategoryContainer');
-            revokeShelfCoverURLs();
-            const mangasMeta = shelfMetaCache;
-                const createFilterSelect = (container, values, active, onChange) => {
-                    container.replaceChildren();
-                    const select = document.createElement('select');
-                    select.setAttribute('aria-label', '依標籤篩選');
-                    for (const value of ['全部', ...new Set(values.filter(Boolean).filter(v => v !== '全部'))]) {
-                        const option = document.createElement('option');
-                        option.value = value;
-                        option.textContent = value;
-                        select.appendChild(option);
-                    }
-                    select.value = active;
-                    select.addEventListener('change', () => onChange(select.value));
-                    container.appendChild(select);
-                };
-                createFilterSelect(catContainer,
-                    [...customTags, ...mangasMeta.map(m => m.category || '未分類')],
-                    currentCategoryFilter, value => { currentCategoryFilter = value; renderBookshelf(); });
-                document.querySelector('#shelfAdvancedFilters summary').textContent =
-                    currentCategoryFilter === '全部' ? '標籤篩選' : `標籤：${currentCategoryFilter}`;
-
-                const rail = document.getElementById('shelfAuthorRail');
-                const picker = document.getElementById('shelfAuthorPicker');
-                const previousRailScroll = rail.scrollTop;
-                rail.replaceChildren();
-                picker.hidden = true;
-                document.getElementById('shelfSearchCount').textContent = `0 / ${mangasMeta.length} 冊`;
-                if ((!mangasMeta || mangasMeta.length === 0) && !Object.values(savedSeriesGroups).some(v => v.length)) {
-                    grid.innerHTML = '<p style="color: #888; text-align: center; grid-column: 1 / -1;">書櫃目前沒有漫畫</p>';
-                    return;
-                }
-
-                const filtered = mangasMeta.filter(m => {
-                    const matchCat = currentCategoryFilter === '全部' || (m.category || '未分類') === currentCategoryFilter;
-                    const haystack = [m.title,m.author,m.series,m.category,m.folderName,m.episode].filter(x => x != null).join(' ').toLocaleLowerCase();
-                    const matchSearch = currentShelfSearch.split(/\s+/).filter(Boolean).every(term => haystack.includes(term));
-                    return matchCat && matchSearch;
-                });
-
-                document.getElementById('shelfSearchCount').textContent = `${filtered.length} / ${mangasMeta.length} 冊`;
-
-                const visibleCustomAuthors = Object.keys(savedSeriesGroups).filter(author =>
-                    (savedSeriesGroups[author] || []).length && !currentShelfSearch
-                );
-                if (filtered.length === 0 && !visibleCustomAuthors.length) {
-                    grid.innerHTML = '<p style="color: #888; text-align: center; grid-column: 1 / -1;">沒有符合此條件的漫畫</p>';
-                    return;
-                }
-
-                grid.innerHTML = '';
-                const grouped = new Map();
-                filtered.forEach(m => {
-                    const author = m.author || '未知作者';
-                    if (!grouped.has(author)) grouped.set(author, []);
-                    grouped.get(author).push(m);
-                });
-                visibleCustomAuthors.forEach(author => {
-                    if (!grouped.has(author)) grouped.set(author, []);
-                });
-                const authorNames = [...grouped.keys()].sort((a, b) => a.localeCompare(b, 'zh-TW'));
-                if (!authorNames.includes(activeShelfAuthor)) activeShelfAuthor = authorNames[0] || null;
-                picker.hidden = !authorNames.length;
-                document.getElementById('shelfAuthorSummary').textContent = activeShelfAuthor ? `作者：${activeShelfAuthor}` : '切換作者';
-                for (const authorName of authorNames) {
-                    const tab = document.createElement('button');
-                    tab.type = 'button';
-                    tab.className = 'shelf-author-tab';
-                    tab.title = authorName;
-                    tab.setAttribute('aria-pressed', String(activeShelfAuthor === authorName));
-                    const titleSpan = document.createElement('span');
-                    titleSpan.className = 'shelf-author-tab-name';
-                    titleSpan.textContent = authorName;
-                    const numberSpan = document.createElement('span');
-                    numberSpan.className = 'shelf-author-tab-count';
-                    numberSpan.textContent = `${grouped.get(authorName).length} 本`;
-                    tab.append(titleSpan, numberSpan);
-                    tab.addEventListener('click', event => {
-                        if (activeShelfAuthor === authorName) return;
-                        activeShelfAuthor = authorName;
-                        const restoreFocus = event.detail === 0 && document.activeElement === tab;
-                        renderBookshelf();
-                        if (restoreFocus) rail.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
-                        document.getElementById('bookshelfGrid').scrollTop = 0;
-                    });
-                    rail.appendChild(tab);
-                }
-                filterShelfAuthorChoices();
-                rail.scrollTop = previousRailScroll;
-                if (!activeShelfAuthor) return;
-                [activeShelfAuthor].forEach(author => {
-                    const mangas = grouped.get(author);
-                    const section = document.createElement('section');
-                    section.className = 'author-section';
-                    grid.appendChild(section);
-                    const seriesMap = new Map();
-                    mangas.forEach(m => {
-                        const name = m.series || '未分組';
-                        if (!seriesMap.has(name)) seriesMap.set(name, []);
-                        seriesMap.get(name).push(m);
-                    });
-                    (savedSeriesGroups[author] || []).forEach(name => {
-                        if (!seriesMap.has(name)) seriesMap.set(name, []);
-                    });
-                    orderedSeries(author, seriesMap.keys()).forEach(series => {
-                        const books = seriesMap.get(series).sort(seriesSort);
-                        const group = document.createElement('section');
-                        group.className = 'series-section';
-                        const key = seriesKey(author, series);
-                        if (!currentShelfSearch && collapsedSeries.has(key)) group.classList.add('collapsed');
-                        const groupHeader = document.createElement('button');
-                        groupHeader.type = 'button'; groupHeader.className = 'series-header';
-                        groupHeader.setAttribute('aria-expanded', String(!!currentShelfSearch || !collapsedSeries.has(key)));
-                        const arrow2 = document.createElement('span'); arrow2.className = 'series-arrow'; arrow2.textContent = '▾';
-                        const name = document.createElement('strong'); name.textContent = `📖 ${series}`;
-                        const groupCount = document.createElement('span'); groupCount.className = 'series-count'; groupCount.textContent = `${books.length} 集`;
-                        groupHeader.append(arrow2, name, groupCount);
-                        groupHeader.addEventListener('click', () => {
-                            if (collapsedSeries.has(key)) collapsedSeries.delete(key); else collapsedSeries.add(key);
-                            localStorage.setItem('manga_collapsed_series', JSON.stringify([...collapsedSeries]));
-                            renderBookshelf();
-                        });
-                        group.appendChild(groupHeader);
-                        const innerGrid = document.createElement('div'); innerGrid.className = 'bookshelf-grid author-grid';
-                        group.appendChild(innerGrid);
-                        section.appendChild(group);
-                        if (!currentShelfSearch && collapsedSeries.has(key)) return;
-                        books.forEach(m => {
-                    const card = document.createElement('div');
-                    card.className = 'shelf-card';
-                    let suppressNextClick = false;
-                    card.addEventListener('click', () => {
-                        if (suppressNextClick) { suppressNextClick = false; return; }
-                        selectManga(m.id);
-                    });
-                    card.addEventListener('contextmenu', e => {
-                        e.preventDefault();
-                        openCardMenu(m, e.clientX, e.clientY);
-                    });
-                    let longPressTimer = null;
-                    let startX = 0, startY = 0;
-                    card.addEventListener('touchstart', e => {
-                        if (e.touches.length !== 1) return;
-                        startX = e.touches[0].clientX;
-                        startY = e.touches[0].clientY;
-                        clearTimeout(longPressTimer);
-                        longPressTimer = setTimeout(() => {
-                            suppressNextClick = true;
-                            openCardMenu(m, startX, startY);
-                            setTimeout(() => { suppressNextClick = false; }, 800);
-                        }, 550);
-                    }, {passive:true});
-                    card.addEventListener('touchmove', e => {
-                        if (!e.touches.length || Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > 12) clearTimeout(longPressTimer);
-                    }, {passive:true});
-                    card.addEventListener('touchend', () => clearTimeout(longPressTimer));
-                    card.addEventListener('touchcancel', () => clearTimeout(longPressTimer));
-
-                    // 處理封面圖片 URL
-                    let coverUrl = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 140%22><rect width=%22100%22 height=%22140%22 fill=%22%23222%22/><text x=%2250%%22 y=%2250%%22 fill=%22%23666%22 font-size=%2212%22 text-anchor=%22middle%22>無封面</text></svg>';
-                    if (m.cover) {
-                        coverUrl = URL.createObjectURL(m.cover);
-                        shelfCoverObjectURLs.push(coverUrl);
-                    }
-
-                    const img = document.createElement('img');
-                    img.src = coverUrl;
-                    img.className = 'shelf-cover';
-                    img.alt = '封面';
-                    img.loading = 'lazy';
-                    img.decoding = 'async';
-                    const body = document.createElement('div');
-                    body.className = 'shelf-body';
-                    const info = document.createElement('div');
-                    const title = document.createElement('h4');
-                    title.className = 'shelf-title';
-                    title.title = m.title;
-                    title.textContent = m.title;
-                    const meta = document.createElement('p');
-                    meta.className = 'shelf-meta';
-                    meta.textContent = `📄 ${m.totalPages} 頁`;
-                    info.append(title, meta);
-                    body.append(info);
-                    const more = document.createElement('button');
-                    more.type = 'button';
-                    more.className = 'card-more';
-                    more.title = '編輯漫畫';
-                    more.setAttribute('aria-label', `管理 ${m.title}`);
-                    more.textContent = '⋯';
-                    more.addEventListener('click', e => {
-                        e.stopPropagation();
-                        const rect = more.getBoundingClientRect();
-                        openCardMenu(m, rect.left, rect.bottom + 4);
-                    });
-                    card.append(img, body, more);
-                    innerGrid.appendChild(card);
-                        });
-                    });
-                });
+        function loadShelfMap(key) {
+            try { return new Map(Object.entries(JSON.parse(localStorage.getItem(key) || '{}'))); }
+            catch (_) { return new Map(); }
         }
 
-        function selectManga(id) {
-            loadMangaFromDB(id);
+        function saveShelfMap(key, records) {
+            try { localStorage.setItem(key, JSON.stringify(Object.fromEntries(records))); }
+            catch (_) { /* Reading remains available when storage is full. */ }
+        }
+
+        function recordReading() {
+            const id = currentMangaMeta?.id;
+            if (!id || !currentMangaPages?.pages?.length) return;
+            const previous = shelfReadHistory.get(id);
+            const now = Date.now();
+            if (previous?.page === currentIndex && now - previous.time < 30000) return;
+            shelfReadHistory.delete(id);
+            shelfReadHistory.set(id, {page:currentIndex, time:now});
+            if (shelfReadHistory.size > 200) shelfReadHistory.delete(shelfReadHistory.keys().next().value);
+            saveShelfMap('manga_read_history', shelfReadHistory);
+        }
+
+        function shelfButton(text, handler, className = 'btn btn-secondary') {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = className;
+            button.textContent = text;
+            button.addEventListener('click', handler);
+            return button;
+        }
+
+        const shelfAuthorOf = book => book.author || '未知作者';
+        const shelfTagOf = book => book.category || '未分類';
+        const shelfNormalize = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase();
+        const shelfNameSort = (a, b) => a.localeCompare(b, 'ja', {numeric:true});
+
+        function shelfTokens(query) {
+            return [...query.matchAll(/([@#])(?:"([^"]*)"|([^\s"]+))?|"([^"]+)"|([^\s"]+)/g)]
+                .map(([, prefix, quoted, plain, phrase, word]) => ({prefix, value:shelfNormalize(quoted ?? plain ?? phrase ?? word)}))
+                .filter(token => token.value);
+        }
+
+        function matchesShelfBook(book, tokens) {
+            if (activeShelfAuthor && shelfAuthorOf(book) !== activeShelfAuthor) return false;
+            if (shelfTags.size && !shelfTags.has(shelfTagOf(book))) return false;
+            const author = shelfNormalize(shelfAuthorOf(book));
+            const tag = shelfNormalize(shelfTagOf(book));
+            const text = shelfNormalize([book.title, author, book.series, tag, book.folderName, book.episode].join(' '));
+            return tokens.every(({prefix, value}) =>
+                (prefix === '@' ? author : prefix === '#' ? tag : text).includes(value));
+        }
+
+        function kanaSection(name) {
+            const first = [...shelfNormalize(name).trim().normalize('NFD')][0] || '';
+            const kana = first.replace(/[ァ-ヶ]/, char => String.fromCharCode(char.charCodeAt(0) - 96));
+            const rows = ['あぁいぃうぅえぇおぉ', 'かきくけこ', 'さしすせそ', 'たちつってと', 'なにぬねの',
+                'はひふへほ', 'まみむめも', 'やゃゆゅよょ', 'らりるれろ', 'わゎゐゑをん'];
+            return rows.find(row => row.includes(kana) && kana)?.[0] || '他';
+        }
+
+        function chooseShelfAuthor(author) {
+            activeShelfAuthor = author;
+            setShelfDrawer(false);
+            refreshShelfResults();
+        }
+
+        const shelfAuthorRowHeight = 40;
+        function renderShelfAuthorWindow() {
+            const list = document.getElementById('shelfAuthorList');
+            // Keep the focused row mounted during keyboard navigation and scrolling.
+            const focusIndex = Number(document.activeElement?.dataset?.authorIndex);
+            const start = Math.max(0, Math.floor(list.scrollTop / shelfAuthorRowHeight) - 5);
+            const end = Math.min(shelfAuthorRows.length, start + Math.ceil(list.clientHeight / shelfAuthorRowHeight) + 11);
+            const current = list.firstElementChild;
+            if (current?.dataset.start === String(start) && current.dataset.end === String(end)) return;
+            const viewport = document.createElement('div');
+            viewport.dataset.start = start;
+            viewport.dataset.end = end;
+            viewport.style.cssText = `position:relative;height:${shelfAuthorRows.length * shelfAuthorRowHeight}px`;
+            const indexes = new Set(Array.from({length:Math.max(0,end - start)}, (_, index) => start + index));
+            if (Number.isInteger(focusIndex) && shelfAuthorRows[focusIndex]) indexes.add(focusIndex);
+            for (const index of [...indexes].sort((a,b) => a-b)) {
+                const {name, count} = shelfAuthorRows[index];
+                const row = shelfButton('', () => chooseShelfAuthor(name), 'shelf-author-row');
+                row.dataset.authorIndex = index;
+                row.style.cssText = `position:absolute;top:${index * shelfAuthorRowHeight}px;left:0`;
+                row.setAttribute('aria-pressed', String(name === activeShelfAuthor));
+                row.title = name;
+                const label = document.createElement('span');
+                label.textContent = name;
+                const number = document.createElement('small');
+                number.textContent = count;
+                row.append(label, number);
+                viewport.append(row);
+            }
+            list.replaceChildren(viewport);
+            if (Number.isInteger(focusIndex)) list.querySelector(`[data-author-index="${focusIndex}"]`)?.focus({preventScroll:true});
+        }
+
+        function renderShelfAuthors(mangas) {
+            const counts = new Map(Object.keys(savedSeriesGroups).filter(author => savedSeriesGroups[author]?.length)
+                .map(author => [author, {name:author, count:0, latest:0}]));
+            const now = Date.now();
+            let dirty = false;
+            // Older libraries have no import timestamp; first observation gives those entries the same date.
+            for (const book of mangas) {
+                if (!shelfFirstSeen.has(book.id)) {
+                    shelfFirstSeen.set(book.id, Date.parse(book.updatedAt) || now);
+                    dirty = true;
+                }
+                const name = shelfAuthorOf(book);
+                const entry = counts.get(name) || {name, count:0, latest:0};
+                entry.count++;
+                entry.latest = Math.max(entry.latest, shelfFirstSeen.get(book.id));
+                counts.set(name, entry);
+            }
+            if (dirty) saveShelfMap('manga_shelf_first_seen', shelfFirstSeen);
+            if (activeShelfAuthor && !counts.has(activeShelfAuthor)) activeShelfAuthor = null;
+            const sort = document.getElementById('shelfAuthorSort').value;
+            shelfAuthorRows = [...counts.values()].sort((a,b) =>
+                (sort === 'count' ? b.count - a.count : sort === 'new' ? b.latest - a.latest : 0)
+                || shelfNameSort(a.name, b.name));
+            const all = document.getElementById('shelfAllAuthors');
+            all.textContent = `全部 · ${mangas.length}`;
+            all.setAttribute('aria-pressed', String(!activeShelfAuthor));
+            const list = document.getElementById('shelfAuthorList');
+            if (list.firstElementChild) list.firstElementChild.dataset.start = '';
+            renderShelfAuthorWindow();
+            const index = document.getElementById('shelfKanaIndex');
+            index.replaceChildren();
+            if (sort !== 'kana') return;
+            const letters = new Map();
+            shelfAuthorRows.forEach(({name}, row) => {
+                const letter = kanaSection(name);
+                if (!letters.has(letter)) letters.set(letter, row);
+            });
+            for (const letter of 'あかさたなはまやらわ他') {
+                if (!letters.has(letter)) continue;
+                index.append(shelfButton(letter, () => focusShelfAuthorAt(letters.get(letter)), ''));
+            }
+        }
+
+        function focusShelfAuthorAt(index) {
+            const list = document.getElementById('shelfAuthorList');
+            if (index < 0) {
+                document.getElementById('shelfAllAuthors').focus();
+                return;
+            }
+            if (index >= shelfAuthorRows.length) return;
+            const top = index * shelfAuthorRowHeight;
+            if (top < list.scrollTop || top + shelfAuthorRowHeight > list.scrollTop + list.clientHeight) list.scrollTop = top;
+            renderShelfAuthorWindow();
+            list.querySelector(`[data-author-index="${index}"]`)?.focus({preventScroll:true});
+        }
+
+        function buildShelfWorks(books) {
+            const works = new Map();
+            for (const book of books) {
+                const author = shelfAuthorOf(book);
+                const series = book.series && book.series !== '未分組' ? book.series : null;
+                const key = series ? seriesKey(author, series) : JSON.stringify([book.id]);
+                if (!works.has(key)) works.set(key, {key, author, series, title:series || book.title, books:[], recent:0});
+                const work = works.get(key);
+                work.books.push(book);
+                work.recent = Math.max(work.recent, shelfReadHistory.get(book.id)?.time || 0);
+            }
+            for (const work of works.values()) work.books.sort(seriesSort);
+            return [...works.values()];
+        }
+
+        function sortShelfWorks(works, sort) {
+            const ranks = new Map([...shelfSeriesOrder].map(([author, order]) =>
+                [author, new Map(order.map((name, index) => [name,index]))]));
+            const rank = work => ranks.get(work.author)?.get(work.series || '未分組') ?? Number.MAX_SAFE_INTEGER;
+            return works.sort((a,b) => {
+                if (sort === 'recent' && a.recent !== b.recent) return b.recent - a.recent;
+                if (sort === 'library') {
+                    const author = shelfNameSort(a.author, b.author);
+                    if (author) return author;
+                    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+                }
+                return shelfNameSort(a.title, b.title) || shelfNameSort(a.author, b.author);
+            });
+        }
+
+        function shelfReadingGroup(time) {
+            if (!time) return '尚未閱讀';
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            if (time >= today.getTime()) return '今天';
+            today.setDate(today.getDate() - 6);
+            return time >= today.getTime() ? '最近 7 天' : '更早';
+        }
+
+        function renderBookshelf() {
+            closeCardMenu();
+            revokeShelfCoverURLs();
+            const grid = document.getElementById('bookshelfGrid');
+            const mangas = shelfMetaCache;
+            renderShelfAuthors(mangas);
+            renderShelfFilterControls();
+            const query = document.getElementById('bookshelfSearch').value;
+            const tokens = shelfTokens(query);
+            const filtered = mangas.filter(book => matchesShelfBook(book, tokens));
+            document.getElementById('shelfSearchCount').textContent = `${filtered.length} / ${mangas.length} 冊`;
+            grid.replaceChildren();
+            const sort = document.getElementById('shelfSort').value;
+            const works = sortShelfWorks(buildShelfWorks(filtered), sort);
+            if (activeShelfSeries) {
+                const work = works.find(item => item.key === activeShelfSeries);
+                if (work) {
+                    const heading = document.createElement('h3');
+                    heading.textContent = `${work.title} · ${work.books.length} 集`;
+                    grid.append(shelfButton('‹ 返回封面牆', () => {
+                        activeShelfSeries = null;
+                        renderBookshelf();
+                        grid.scrollTop = shelfWallScroll;
+                    }), heading);
+                    const wall = document.createElement('div');
+                    wall.className = 'shelf-wall';
+                    wall.append(...work.books.map(book => createShelfCard(book)));
+                    grid.append(wall);
+                    return;
+                }
+                activeShelfSeries = null;
+            }
+
+            if (!activeShelfAuthor && !shelfTags.size && !query.trim()) {
+                const recent = mangas.filter(book => shelfReadHistory.has(book.id)).sort((a,b) =>
+                    shelfReadHistory.get(b.id).time - shelfReadHistory.get(a.id).time).slice(0, 8);
+                if (recent.length) {
+                    const section = document.createElement('section');
+                    section.className = 'shelf-continue';
+                    const heading = document.createElement('h4');
+                    heading.textContent = '繼續閱讀';
+                    const rail = document.createElement('div');
+                    rail.className = 'shelf-continue-row';
+                    for (const book of recent) {
+                        const page = shelfReadHistory.get(book.id).page;
+                        rail.append(createShelfCard(book, {subtitle:`第 ${page + 1} 頁`, open:() => selectManga(book.id, page)}));
+                    }
+                    section.append(heading,rail);
+                    grid.append(section);
+                }
+            }
+
+            if (!works.length) {
+                const empty = document.createElement('p');
+                empty.className = 'shelf-empty';
+                empty.textContent = mangas.length ? '沒有符合條件的漫畫' : '書櫃目前沒有漫畫';
+                grid.append(empty);
+                return;
+            }
+
+            const grouping = document.getElementById('shelfGroup').value;
+            const groups = new Map();
+            for (const work of works) {
+                const name = grouping === 'author' ? work.author : grouping === 'work' ? work.title
+                    : grouping === 'recent' ? shelfReadingGroup(work.recent) : '';
+                if (!groups.has(name)) groups.set(name, []);
+                groups.get(name).push(work);
+            }
+            const sections = grouping === 'recent'
+                ? ['今天','最近 7 天','更早','尚未閱讀'].filter(name => groups.has(name))
+                : [...groups.keys()];
+            for (const name of sections) {
+                const section = document.createElement('section');
+                section.className = 'shelf-wall-section';
+                if (name) {
+                    const heading = document.createElement('h4');
+                    heading.textContent = name;
+                    section.append(heading);
+                }
+                const wall = document.createElement('div');
+                wall.className = 'shelf-wall';
+                for (const work of groups.get(name)) {
+                    const [first] = work.books;
+                    wall.append(work.series ? createShelfCard(first, {
+                        title:work.title, subtitle:work.author, count:work.books.length,
+                        open:() => {
+                            shelfWallScroll = grid.scrollTop;
+                            activeShelfSeries = work.key;
+                            renderBookshelf();
+                            grid.scrollTop = 0;
+                            grid.querySelector('.btn')?.focus({preventScroll:true});
+                        }
+                    }) : createShelfCard(first, {subtitle:work.author}));
+                }
+                section.append(wall);
+                grid.append(section);
+            }
+        }
+
+        function createShelfCard(m, {title = m.title, subtitle = `${m.totalPages} 頁`, count = 0, open:activate = () => selectManga(m.id)} = {}) {
+            const card = document.createElement('article');
+            card.className = 'shelf-card';
+            const open = document.createElement('button');
+            open.type = 'button';
+            open.className = 'shelf-card-open';
+            let suppressNextClick = false;
+            open.addEventListener('click', () => {
+                if (suppressNextClick) { suppressNextClick = false; return; }
+                activate();
+            });
+            if (!count) card.addEventListener('contextmenu', e => {
+                e.preventDefault();
+                openCardMenu(m, e.clientX, e.clientY);
+            });
+            let longPressTimer = null;
+            let startX = 0, startY = 0;
+            card.addEventListener('touchstart', e => {
+                if (count || e.target.closest('.card-more') || e.touches.length !== 1) return;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                clearTimeout(longPressTimer);
+                longPressTimer = setTimeout(() => {
+                    suppressNextClick = true;
+                    openCardMenu(m, startX, startY);
+                    setTimeout(() => { suppressNextClick = false; }, 800);
+                }, 550);
+            }, {passive:true});
+            card.addEventListener('touchmove', e => {
+                if (!e.touches.length || Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) > 12) clearTimeout(longPressTimer);
+            }, {passive:true});
+            card.addEventListener('touchend', () => clearTimeout(longPressTimer));
+            card.addEventListener('touchcancel', () => clearTimeout(longPressTimer));
+
+            const img = document.createElement('img');
+            img.className = 'shelf-cover';
+            img.alt = '';
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            if (m.cover) {
+                const url = URL.createObjectURL(m.cover);
+                shelfCoverObjectURLs.push(url);
+                img.src = url;
+            } else {
+                img.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 4"%3E%3Cpath fill="%23222" d="M0 0h3v4H0z"/%3E%3C/svg%3E';
+            }
+            const body = document.createElement('div');
+            body.className = 'shelf-body';
+            const heading = document.createElement('strong');
+            heading.className = 'shelf-title';
+            heading.title = title;
+            heading.textContent = title;
+            const meta = document.createElement('p');
+            meta.className = 'shelf-meta';
+            meta.textContent = subtitle;
+            body.append(heading, meta);
+            open.append(img, body);
+            card.append(open);
+            if (count) {
+                const badge = document.createElement('span');
+                badge.className = 'shelf-stack-count';
+                badge.textContent = `${count} 集`;
+                open.append(badge);
+            } else {
+                const more = shelfButton('⋯', () => {
+                    const rect = more.getBoundingClientRect();
+                    openCardMenu(m, rect.left, rect.bottom + 4);
+                }, 'card-more');
+                more.setAttribute('aria-label', `編輯 ${m.title}`);
+                card.append(more);
+            }
+            return card;
+        }
+
+        function selectManga(id, resumePage = 0) {
+            loadMangaFromDB(id, resumePage);
             closeModal('bookshelfModal');
         }
 
@@ -2413,6 +2604,7 @@
             revokeActiveBlobURLs();
             welcomeScreen.style.display = 'none';
             floatingPanel.style.display = 'flex';
+            recordReading();
             
             pageRange.min = 0;
             pageRange.max = currentMangaPages.pages.length - 1;
@@ -2452,6 +2644,7 @@
                     const visible = entries.filter(e => e.isIntersecting);
                     if (visible.length) {
                         currentIndex = Number(visible[0].target.dataset.index);
+                        recordReading();
                         pageRange.value = currentIndex;
                         pageIndicator.textContent = `${currentIndex + 1} / ${currentMangaPages.pages.length}`;
                         updateNextEpisodeButton(currentIndex === currentMangaPages.pages.length - 1);
@@ -2477,7 +2670,10 @@
                     progressObserver.observe(img);
                 });
                 pageIndicator.textContent = `${currentIndex + 1} / ${currentMangaPages.pages.length}`;
-                requestAnimationFrame(() => webtoonContainer.querySelector(`[data-index="${currentIndex}"]`)?.scrollIntoView({block:'start'}));
+                const targetIndex = currentIndex;
+                requestAnimationFrame(() => {
+                    if (generation === readingGeneration) webtoonContainer.querySelector(`[data-index="${targetIndex}"]`)?.scrollIntoView({block:'start'});
+                });
             } else {
                 webtoonContainer.style.display = 'none';
                 pagedContainer.style.display = 'flex';
@@ -2488,6 +2684,7 @@
 
         function updatePagedView() {
             if (!currentMangaPages?.pages?.[currentIndex] || modeSelect.value !== 'paged') return;
+            recordReading();
             pagedImage.removeAttribute('src');
             if (pagedObjectURL) URL.revokeObjectURL(pagedObjectURL);
             const url = URL.createObjectURL(currentMangaPages.pages[currentIndex]);
@@ -2535,6 +2732,7 @@
                 const targetPage = parseInt(input);
                 if (!isNaN(targetPage) && targetPage >= 1 && targetPage <= total) {
                     currentIndex = targetPage - 1;
+                    recordReading();
                     pageRange.value = currentIndex;
                     if (modeSelect.value === 'paged') {
                         updatePagedView();
@@ -2560,6 +2758,7 @@
             if (!currentMangaPages || !currentMangaPages.pages) return;
             const val = parseInt(e.target.value);
             currentIndex = val;
+            recordReading();
             pageIndicator.textContent = `${currentIndex + 1} / ${currentMangaPages.pages.length}`;
             updateNextEpisodeButton(currentIndex === currentMangaPages.pages.length - 1);
 
@@ -2599,7 +2798,12 @@
         function closeModal(id) { 
             document.getElementById(id).style.display = 'none'; 
             closeCardMenu();
-            if (id === 'bookshelfModal') revokeShelfCoverURLs(); // 關閉書櫃時釋放封面記憶體
+            if (id === 'bookshelfModal') {
+                setShelfDrawer(false);
+                setShelfTagPanel(false);
+                document.getElementById('shelfSuggestions').hidden = true;
+                revokeShelfCoverURLs();
+            }
             scheduleToolbarHide();
         }
 
@@ -2625,42 +2829,175 @@
             document.querySelector('#settingsModal .settings-panel-wrap').scrollTop = 0;
         };
 
-        const shelfAuthorSearch = document.getElementById('shelfAuthorSearch');
-        function filterShelfAuthorChoices() {
-            const rail = document.getElementById('shelfAuthorRail');
-            const terms = shelfAuthorSearch.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-            let matches = 0;
-            for (const choice of rail.children) {
-                const name = choice.title.toLocaleLowerCase();
-                choice.hidden = !terms.every(term => name.includes(term));
-                if (!choice.hidden) matches++;
-            }
-            document.getElementById('shelfAuthorEmpty').hidden = matches > 0;
+        const shelfSearchInput = document.getElementById('bookshelfSearch');
+        const shelfNarrow = matchMedia('(max-width:760px), (max-width:1100px) and (orientation:portrait)');
+
+        function setShelfDrawer(open) {
+            const toggle = document.getElementById('shelfDrawerToggle');
+            const layout = document.getElementById('shelfLayout');
+            layout.toggleAttribute('data-drawer-open', open);
+            toggle.setAttribute('aria-expanded', String(open));
+            document.getElementById('shelfDrawerBackdrop').hidden = !open;
+            if (open) {
+                renderShelfAuthorWindow();
+                document.getElementById('shelfAllAuthors').focus();
+            } else if (shelfNarrow.matches && document.getElementById('shelfSidebar').contains(document.activeElement)) toggle.focus();
         }
-        shelfAuthorSearch.addEventListener('input', () => {
-            filterShelfAuthorChoices();
-            document.getElementById('shelfAuthorRail').scrollTop = 0;
-        });
-        shelfAuthorSearch.addEventListener('keydown', event => {
-            if (event.key !== 'Enter' || event.isComposing) return;
-            document.querySelector('#shelfAuthorRail button:not([hidden])')?.click();
-        });
+
+        function setShelfTagPanel(open) {
+            const panel = document.getElementById('shelfTagPanel');
+            const toggle = document.getElementById('shelfTagToggle');
+            panel.hidden = !open;
+            toggle.setAttribute('aria-expanded', String(open));
+            if (open) document.getElementById('shelfTagDone').focus();
+            else if (panel.contains(document.activeElement)) toggle.focus();
+        }
+
+        function refreshShelfResults() {
+            clearTimeout(shelfSearchTimer);
+            activeShelfSeries = null;
+            renderBookshelf();
+            document.getElementById('bookshelfGrid').scrollTop = 0;
+        }
+
+        function shelfTagNames() {
+            return [...new Set([...customTags, ...shelfMetaCache.map(shelfTagOf)])].sort(shelfNameSort);
+        }
+
+        function renderShelfFilterControls() {
+            const authorChip = document.getElementById('shelfAuthorChip');
+            const tagChips = document.getElementById('shelfTagChips');
+            const tagOptions = document.getElementById('shelfTagOptions');
+            const focusedTag = document.activeElement?.dataset?.shelfTag;
+            authorChip.replaceChildren();
+            tagChips.replaceChildren();
+            tagOptions.replaceChildren();
+            if (activeShelfAuthor) {
+                const chip = shelfButton(`@${activeShelfAuthor} ×`, () => {
+                    chooseShelfAuthor(null);
+                    shelfSearchInput.focus();
+                }, 'shelf-chip');
+                chip.setAttribute('aria-label', `移除作者條件：${activeShelfAuthor}`);
+                authorChip.append(chip);
+            }
+            for (const tag of shelfTags) {
+                const chip = shelfButton(`#${tag} ×`, () => {
+                    shelfTags.delete(tag);
+                    refreshShelfResults();
+                    shelfSearchInput.focus();
+                }, 'shelf-chip');
+                chip.setAttribute('aria-label', `移除標籤條件：${tag}`);
+                tagChips.append(chip);
+            }
+            for (const tag of shelfTagNames()) {
+                const selected = shelfTags.has(tag);
+                const option = shelfButton(selected ? `✓ ${tag}` : tag, () => {
+                    if (selected) shelfTags.delete(tag);
+                    else shelfTags.add(tag);
+                    refreshShelfResults();
+                }, selected ? 'shelf-chip' : 'btn btn-secondary');
+                option.dataset.shelfTag = tag;
+                option.setAttribute('aria-pressed', String(selected));
+                tagOptions.append(option);
+                if (focusedTag === tag) option.focus({preventScroll:true});
+            }
+            document.getElementById('shelfClear').hidden = !activeShelfAuthor && !shelfTags.size && !shelfSearchInput.value;
+        }
+
+        function renderShelfSuggestions() {
+            const box = document.getElementById('shelfSuggestions');
+            box.replaceChildren();
+            box.hidden = true;
+            const prefix = shelfSearchInput.value.match(/(?:^|\s)([@#])(?:"([^"]*)"?|([^\s"]*))$/);
+            if (!prefix) return;
+            const author = prefix[1] === '@';
+            const query = shelfNormalize(prefix[2] ?? prefix[3]);
+            const values = author ? shelfAuthorRows.map(row => row.name) : shelfTagNames();
+            const matches = values.filter(value => shelfNormalize(value).includes(query));
+            matches.sort((a,b) => Number(shelfNormalize(b) === query) - Number(shelfNormalize(a) === query));
+            for (const value of matches.slice(0, 8)) {
+                const button = shelfButton(prefix[1] + value, () => {
+                    shelfSearchInput.value = shelfSearchInput.value.slice(0, prefix.index).trimEnd();
+                    if (author) activeShelfAuthor = value;
+                    else shelfTags.add(value);
+                    box.hidden = true;
+                    refreshShelfResults();
+                    shelfSearchInput.focus();
+                });
+                box.append(button);
+            }
+            box.hidden = !matches.length;
+        }
 
         window.clearShelfFilters = function() {
-            currentShelfSearch = '';
-            currentCategoryFilter = '全部';
-            document.getElementById('bookshelfSearch').value = '';
-            shelfAuthorSearch.value = '';
-            renderBookshelf();
+            shelfSearchInput.value = '';
+            shelfTags.clear();
+            activeShelfAuthor = null;
+            document.getElementById('shelfSuggestions').hidden = true;
+            refreshShelfResults();
         };
-        let shelfSearchDebounce = null;
-        document.getElementById('bookshelfSearch').addEventListener('input', e => {
-            clearTimeout(shelfSearchDebounce);
-            const term = e.target.value.trim().toLocaleLowerCase();
-            shelfSearchDebounce = setTimeout(() => {
-                currentShelfSearch = term;
-                renderBookshelf();
-            }, 120);
+
+        shelfSearchInput.addEventListener('input', event => {
+            if (event.isComposing) return;
+            clearTimeout(shelfSearchTimer);
+            renderShelfSuggestions();
+            shelfSearchTimer = setTimeout(refreshShelfResults, 120);
+        });
+        shelfSearchInput.addEventListener('keydown', event => {
+            if (event.isComposing) return;
+            const box = document.getElementById('shelfSuggestions');
+            if (event.key === 'Escape') box.hidden = true;
+            if (box.hidden || !['Enter','ArrowDown'].includes(event.key)) return;
+            event.preventDefault();
+            const first = box.querySelector('button');
+            if (event.key === 'Enter') first?.click();
+            else first?.focus();
+        });
+        document.getElementById('shelfSuggestions').addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.currentTarget.hidden = true;
+                shelfSearchInput.focus();
+            }
+        });
+
+        document.getElementById('shelfAuthorList').addEventListener('scroll', renderShelfAuthorWindow, {passive:true});
+        document.getElementById('shelfAuthorList').addEventListener('keydown', event => {
+            if (!['ArrowUp','ArrowDown'].includes(event.key) || event.target.dataset.authorIndex === undefined) return;
+            event.preventDefault();
+            focusShelfAuthorAt(Number(event.target.dataset.authorIndex) + (event.key === 'ArrowUp' ? -1 : 1));
+        });
+        document.getElementById('shelfAllAuthors').addEventListener('click', () => chooseShelfAuthor(null));
+        document.getElementById('shelfAllAuthors').addEventListener('keydown', event => {
+            if (event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            focusShelfAuthorAt(0);
+        });
+        document.getElementById('shelfAuthorSort').addEventListener('change', () => {
+            document.getElementById('shelfAuthorList').scrollTop = 0;
+            renderShelfAuthors(shelfMetaCache);
+        });
+        for (const id of ['shelfSort','shelfGroup']) document.getElementById(id).addEventListener('change', refreshShelfResults);
+        document.getElementById('shelfTagToggle').addEventListener('click', () =>
+            setShelfTagPanel(document.getElementById('shelfTagPanel').hidden));
+        document.getElementById('shelfTagDone').addEventListener('click', () => setShelfTagPanel(false));
+        document.getElementById('shelfDrawerToggle').addEventListener('click', () => {
+            setShelfTagPanel(false);
+            setShelfDrawer(true);
+        });
+        for (const id of ['shelfDrawerClose','shelfDrawerBackdrop']) {
+            document.getElementById(id).addEventListener('click', () => setShelfDrawer(false));
+        }
+        shelfNarrow.addEventListener('change', () => setShelfDrawer(false));
+        new ResizeObserver(renderShelfAuthorWindow).observe(document.getElementById('shelfAuthorList'));
+        document.getElementById('bookshelfModal').addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            setShelfDrawer(false);
+            setShelfTagPanel(false);
+        });
+        document.addEventListener('click', event => {
+            const path = event.composedPath();
+            if (!path.includes(shelfSearchInput.closest('.shelf-query'))) document.getElementById('shelfSuggestions').hidden = true;
+            if (!path.includes(document.getElementById('shelfTagPanel')) && !path.includes(document.getElementById('shelfTagToggle'))) setShelfTagPanel(false);
         });
 
         modeSelect.addEventListener('change', render);
